@@ -1,0 +1,17 @@
+@model RoleForm
+@using Erp.Domain.Modules.Tenancy
+@{ ViewData["Title"] = ViewContext.RouteData.Values["roleId"] is null ? "Create role" : "Edit role"; }
+<h1>@ViewData["Title"]</h1>
+<form method="post" asp-antiforgery="true" class="col-lg-6">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <label asp-for="Name" class="form-label">Role name</label>
+    <input asp-for="Name" class="form-control" required maxlength="64" />
+    <span asp-validation-for="Name" class="text-danger"></span>
+    <fieldset class="my-3"><legend>Additional permissions</legend>
+    @foreach (var code in CompanyPermissions.Delegable)
+    {
+        <label class="d-block"><input type="checkbox" name="Permissions" value="@code" checked="@Model.Permissions.Contains(code)" /> @code</label>
+    }
+    </fieldset>
+    <button class="btn btn-primary">Save role</button>
+</form>

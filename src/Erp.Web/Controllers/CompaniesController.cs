@@ -19,18 +19,17 @@ public sealed class CompaniesController(CompanyDirectory directory, TenantContex
         View(await directory.ForUser(User.FindFirstValue(ClaimTypes.NameIdentifier)!)
             .OrderBy(x => x.Name).ThenBy(x => x.Slug).ToListAsync(cancellationToken));
 
-    [HttpGet("/t/{tenantSlug}")]
+    [Authorize(Policy = CompanyPermissions.ProfileRead), HttpGet("/t/{tenantSlug}")]
     public async Task<IActionResult> Profile(CancellationToken cancellationToken)
     {
         var description = await db.CompanyProfiles.Select(x => x.Description).SingleOrDefaultAsync(cancellationToken);
         return View(new CompanyProfileForm { Description = description });
     }
 
-    [HttpPost("/t/{tenantSlug}")]
+    [Authorize(Policy = CompanyPermissions.ProfileEdit), HttpPost("/t/{tenantSlug}")]
     public async Task<IActionResult> Profile(CompanyProfileForm form, CancellationToken cancellationToken)
     {
         var company = context.Company!;
-        if (!company.IsOwner) return StatusCode(StatusCodes.Status403Forbidden);
         if (!ModelState.IsValid) return View(form);
         var profile = await db.CompanyProfiles.SingleOrDefaultAsync(cancellationToken);
         if (profile is null)

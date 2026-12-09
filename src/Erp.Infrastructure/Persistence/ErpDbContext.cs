@@ -11,6 +11,7 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantC
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
+    public DbSet<CompanyRole> CompanyRoles => Set<CompanyRole>();
     private Guid? CurrentTenantId => context.Company?.Id;
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
@@ -63,6 +64,9 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantC
         membership.Property(x => x.UserId).HasColumnName("user_id");
         membership.Property(x => x.IsActive).HasColumnName("is_active");
         membership.Property(x => x.IsOwner).HasColumnName("is_owner");
+        membership.Property(x => x.RoleId).HasColumnName("role_id");
+        membership.HasOne<CompanyRole>().WithMany().HasForeignKey(x => new { x.TenantId, x.RoleId })
+            .OnDelete(DeleteBehavior.Restrict);
         membership.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId);
         membership.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId);
 
@@ -73,5 +77,17 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantC
         profile.Property(x => x.Description).HasColumnName("description").HasMaxLength(1000);
         profile.HasOne<Tenant>().WithOne().HasForeignKey<CompanyProfile>(x => x.TenantId);
         profile.HasQueryFilter(x => x.TenantId == CurrentTenantId);
+
+        var role = modelBuilder.Entity<CompanyRole>();
+        role.ToTable("company_roles");
+        role.HasKey(x => new { x.TenantId, x.Id });
+        role.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId);
+        role.Property(x => x.TenantId).HasColumnName("tenant_id");
+        role.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+        role.Property(x => x.Name).HasColumnName("name").HasMaxLength(64);
+        role.Property(x => x.NormalizedName).HasColumnName("normalized_name").HasMaxLength(64);
+        role.Property(x => x.Permissions).HasColumnName("permissions");
+        role.HasIndex(x => new { x.TenantId, x.NormalizedName }).IsUnique().HasDatabaseName("ux_company_roles_name");
+        role.HasQueryFilter(x => x.TenantId == CurrentTenantId);
     }
 }

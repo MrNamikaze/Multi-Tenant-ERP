@@ -1,5 +1,6 @@
 using Erp.Infrastructure.Persistence;
 using Erp.Application.Tenancy;
+using Erp.Domain.Modules.Tenancy;
 using Erp.Infrastructure.Tenancy;
 using Erp.Web.Tenancy;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -12,6 +13,12 @@ var companyCommand = args.FirstOrDefault() is "company-create" or "company-add-m
 var builder = WebApplication.CreateBuilder(companyCommand ? [] : args.Where(arg => arg != "--migrate").ToArray());
 builder.Services.AddScoped<TenantContext>();
 builder.Services.AddScoped<CompanyDirectory>();
+builder.Services.AddAuthorization(options =>
+{
+    foreach (var permission in CompanyPermissions.All)
+        options.AddPolicy(permission, policy => policy.RequireAuthenticatedUser().RequireAssertion(check =>
+            check.Resource is HttpContext http && http.RequestServices.GetRequiredService<TenantContext>().Allows(permission)));
+});
 builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
@@ -23,6 +30,11 @@ builder.Services.AddIdentityCore<IdentityUser>(options =>
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/account/login";
+    options.Events.OnRedirectToAccessDenied = redirect =>
+    {
+        redirect.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    };
     options.Cookie.HttpOnly = true;
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     options.Cookie.SameSite = SameSiteMode.Lax;
@@ -58,8 +70,8 @@ if (!app.Environment.IsDevelopment())
 
 app.UseRouting();
 app.UseAuthentication();
-app.UseAuthorization();
 app.UseMiddleware<TenantMiddleware>();
+app.UseAuthorization();
 app.MapStaticAssets();
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });

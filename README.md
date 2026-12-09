@@ -21,6 +21,20 @@ After signing in, open **Companies** (`/companies`) and select a company. Each `
 
 The company directory uses the platform tenant registry and membership tables. Company profile reads use a request-scoped EF query filter. The profile primary key is also the foreign key to its tenant. Writes use the validated context, and both synchronous and asynchronous tracked saves check ownership. With no company context, profile queries return no rows and profile writes are rejected. The `CompanyTenancy` migration adds both tables without assigning existing accounts to companies.
 
+## Company authorization
+
+Sign in as a company owner and open **Companies → select a company → Users and roles**. Add a registered account by email, create a named role, select its permissions and assign it to an active member. Select **Member** to remove the custom role. Each membership can have one custom role in addition to its basic profile read access.
+
+| Permission | Who can use it |
+| --- | --- |
+| `company.profile.read` | Every active member |
+| `company.profile.edit` | Owner or a role granted profile editing |
+| `company.users.read` | Owner or a role granted access to the company user directory |
+| `company.users.manage` | Owner can add members and assign roles |
+| `company.roles.manage` | Owner can create roles and change their permissions |
+
+ASP.NET Core enforces these policies on the server. The current membership and role are resolved per request, including for existing sessions. Existing owners and ordinary members retain their access after the `CompanyAuthorization` migration. A composite foreign key binds each assigned role to its own company.
+
 ## Projects
 
 | Project | Responsibility |

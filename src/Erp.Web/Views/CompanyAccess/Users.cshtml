@@ -1,0 +1,47 @@
+@model CompanyUsers
+@using Erp.Domain.Modules.Tenancy
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = "Users and roles"; }
+<h1>Users and roles</h1>
+<p>@Tenant.Company!.Name</p>
+@if (Tenant.Allows(CompanyPermissions.UsersManage))
+{
+    <form method="post" asp-action="AddUser" class="mb-4">
+        <label for="email">Add registered user by email</label>
+        <input id="email" type="email" name="email" required />
+        <button class="btn btn-outline-primary">Add member</button>
+    </form>
+}
+<table class="table"><thead><tr><th>User</th><th>Status</th><th>Role</th></tr></thead><tbody>
+@foreach (var user in Model.Users)
+{
+    <tr><td>@user.Email</td><td>@(user.IsActive ? "Active" : "Inactive")</td><td>
+    @if (Tenant.Allows(CompanyPermissions.UsersManage) && !user.IsOwner && user.IsActive)
+    {
+        <form asp-action="AssignRole" asp-route-userId="@user.Id" method="post">
+            <select aria-label="Role for @user.Email" name="roleId">
+                <option value="">Member</option>
+                @foreach (var role in Model.Roles)
+                {
+                    <option value="@role.Id" selected="@(user.RoleId == role.Id)">@role.Name</option>
+                }
+            </select>
+            <button class="btn btn-sm btn-outline-primary">Save</button>
+        </form>
+    }
+    else
+    {
+        @(user.IsOwner ? "Owner" : Model.Roles.FirstOrDefault(r => r.Id == user.RoleId)?.Name ?? "Member")
+    }
+    </td></tr>
+}
+</tbody></table>
+@if (Tenant.Allows(CompanyPermissions.RolesManage))
+{
+    <h2>Company roles</h2>
+    <a asp-action="NewRole">Create role</a>
+    <ul>@foreach (var role in Model.Roles)
+    {
+        <li><a asp-action="EditRole" asp-route-roleId="@role.Id">@role.Name</a></li>
+    }</ul>
+}

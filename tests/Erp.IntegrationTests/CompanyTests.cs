@@ -73,6 +73,62 @@ public class CompanyTests
         Assert.Contains("no active company memberships", await alice.GetStringAsync("/companies"));
     }
 
+    [Fact]
+    public async Task OwnerCanDelegateAndRevokePermissionsWithinOneCompany()
+    {
+        await using var postgres = new PostgreSqlBuilder("postgres:17.7-alpine").Build();
+        await postgres.StartAsync();
+        await using var host = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+            builder.UseSetting("ConnectionStrings:Erp", postgres.GetConnectionString()));
+        await using var scope = host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ErpDbContext>();
+        await db.Database.MigrateAsync();
+        using var owner = await Register(host, "owner@example.test");
+        using var member = await Register(host, "member@example.test");
+        var alpha = new Tenant("alpha", "Alpha");
+        var beta = new Tenant("beta", "Beta");
+        var ownerId = (await db.Users.SingleAsync(x => x.Email == "owner@example.test")).Id;
+        var memberId = (await db.Users.SingleAsync(x => x.Email == "member@example.test")).Id;
+        db.Tenants.AddRange(alpha, beta);
+        db.TenantMemberships.AddRange(new TenantMembership(alpha.Id, ownerId, true),
+            new TenantMembership(beta.Id, ownerId, true), new TenantMembership(beta.Id, memberId, false));
+        await db.SaveChangesAsync();
+
+        const string users = "/t/alpha/access/users";
+        const string create = "/t/alpha/access/roles/new";
+        Assert.Equal(HttpStatusCode.NotFound, (await member.GetAsync(users)).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await PostForm(owner, users, users,
+            new() { ["email"] = "member@example.test" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(users)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(create)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsync(create, null)).StatusCode);
+        var invalid = await PostForm(owner, create, create,
+            new() { ["Name"] = "Editor", ["Permissions"] = CompanyPermissions.RolesManage });
+        Assert.Contains("available list", await invalid.Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.Redirect, (await PostForm(owner, create, create,
+            new() { ["Name"] = "Editor", ["Permissions"] = CompanyPermissions.ProfileEdit })).StatusCode);
+        var roleId = await db.CompanyRoles.IgnoreQueryFilters().Where(x => x.TenantId == alpha.Id)
+            .Select(x => x.Id).SingleAsync();
+        var assign = $"{users}/{memberId}/role";
+        var grant = new Dictionary<string, string> { ["roleId"] = roleId.ToString() };
+        Assert.Equal(HttpStatusCode.NotFound, (await PostForm(owner, users,
+            $"/t/beta/access/users/{memberId}/role", grant)).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await PostForm(owner, users, assign, grant)).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await PostForm(member, "/t/alpha", "/t/alpha",
+            new() { ["Description"] = "Updated by editor" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(member, "/t/beta", "/t/beta",
+            new() { ["Description"] = "Another company" })).StatusCode);
+        var edit = $"/t/alpha/access/roles/{roleId}";
+        Assert.Equal(HttpStatusCode.Redirect, (await PostForm(owner, edit, edit,
+            new() { ["Name"] = "Directory reader", ["Permissions"] = CompanyPermissions.UsersRead })).StatusCode);
+        Assert.Contains("member@example.test", await member.GetStringAsync(users));
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(member, users, assign, grant)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostForm(member, "/t/alpha", "/t/alpha",
+            new() { ["Description"] = "Revoked" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Redirect, (await PostForm(owner, users, assign, [])).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(users)).StatusCode);
+    }
+
     private static async Task<HttpClient> Register(WebApplicationFactory<Program> host, string email)
     {
         var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });

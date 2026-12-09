@@ -11,6 +11,7 @@ public sealed class CompanyDirectory(ErpDbContext db)
         where membership.UserId == userId && membership.IsActive && tenant.Status == "active"
         select new CompanyAccess
         {
-            Id = tenant.Id, Name = tenant.Name, Slug = tenant.Slug, IsOwner = membership.IsOwner
+            Id = tenant.Id, Name = tenant.Name, Slug = tenant.Slug, IsOwner = membership.IsOwner,
+            RoleId = membership.RoleId
         };
 }

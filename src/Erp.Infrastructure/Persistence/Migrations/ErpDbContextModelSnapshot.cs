@@ -39,6 +39,42 @@ namespace Erp.Infrastructure.Persistence.Migrations
                     b.ToTable("company_profiles", (string)null);
                 });
 
+            modelBuilder.Entity("Erp.Domain.Modules.Tenancy.CompanyRole", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("normalized_name");
+
+                    b.PrimitiveCollection<string[]>("Permissions")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("permissions");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "NormalizedName")
+                        .IsUnique()
+                        .HasDatabaseName("ux_company_roles_name");
+
+                    b.ToTable("company_roles", (string)null);
+                });
+
             modelBuilder.Entity("Erp.Domain.Modules.Tenancy.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -107,9 +143,15 @@ namespace Erp.Infrastructure.Persistence.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_owner");
 
+                    b.Property<Guid?>("RoleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("role_id");
+
                     b.HasKey("TenantId", "UserId");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "RoleId");
 
                     b.ToTable("tenant_memberships", (string)null);
                 });
@@ -253,6 +295,15 @@ namespace Erp.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Erp.Domain.Modules.Tenancy.CompanyRole", b =>
+                {
+                    b.HasOne("Erp.Domain.Modules.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Erp.Domain.Modules.Tenancy.TenantMembership", b =>
                 {
                     b.HasOne("Erp.Domain.Modules.Tenancy.Tenant", null)
@@ -266,6 +317,11 @@ namespace Erp.Infrastructure.Persistence.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.HasOne("Erp.Domain.Modules.Tenancy.CompanyRole", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RoleId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
