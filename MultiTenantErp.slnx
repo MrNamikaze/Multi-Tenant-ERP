@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Erp.Application/Erp.Application.csproj" />
+    <Project Path="src/Erp.Domain/Erp.Domain.csproj" />
+    <Project Path="src/Erp.Infrastructure/Erp.Infrastructure.csproj" />
+    <Project Path="src/Erp.Web/Erp.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Erp.IntegrationTests/Erp.IntegrationTests.csproj" />
+    <Project Path="tests/Erp.UnitTests/Erp.UnitTests.csproj" />
+  </Folder>
+</Solution>
