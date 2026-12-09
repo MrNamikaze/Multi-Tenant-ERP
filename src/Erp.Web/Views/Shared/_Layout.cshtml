@@ -13,6 +13,7 @@
         @if (User.Identity?.IsAuthenticated == true)
         {
             <span>@User.Identity.Name</span>
+            <a asp-controller="Companies" asp-action="Index">Companies</a>
             <form asp-controller="Account" asp-action="Logout" method="post">
                 <button class="btn btn-outline-secondary" type="submit">Log out</button>
             </form>

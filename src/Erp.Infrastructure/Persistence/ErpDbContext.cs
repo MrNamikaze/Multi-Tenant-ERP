@@ -1,13 +1,41 @@
 using Erp.Domain.Modules.Tenancy;
+using Erp.Application.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace Erp.Infrastructure.Persistence;
 
-public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options) : IdentityUserContext<IdentityUser>(options)
+public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantContext context) : IdentityUserContext<IdentityUser>(options)
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
+    public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
+    public DbSet<CompanyProfile> CompanyProfiles => Set<CompanyProfile>();
+    private Guid? CurrentTenantId => context.Company?.Id;
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ValidateOwnership();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        ValidateOwnership();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    private void ValidateOwnership()
+    {
+        foreach (var entry in ChangeTracker.Entries<ITenantOwned>())
+        {
+            if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
+                continue;
+            var owner = entry.Property(x => x.TenantId);
+            if (owner.CurrentValue != CurrentTenantId || owner.OriginalValue != CurrentTenantId)
+                throw new InvalidOperationException("Write requires matching company context.");
+        }
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -27,5 +55,23 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options) : Ident
         tenant.Property(x => x.Currency).HasColumnName("currency").HasMaxLength(3);
         tenant.Property(x => x.Timezone).HasColumnName("timezone").HasMaxLength(64);
         tenant.HasIndex(x => x.Slug).IsUnique().HasDatabaseName("ux_tenants_slug");
+
+        var membership = modelBuilder.Entity<TenantMembership>();
+        membership.ToTable("tenant_memberships");
+        membership.HasKey(x => new { x.TenantId, x.UserId });
+        membership.Property(x => x.TenantId).HasColumnName("tenant_id");
+        membership.Property(x => x.UserId).HasColumnName("user_id");
+        membership.Property(x => x.IsActive).HasColumnName("is_active");
+        membership.Property(x => x.IsOwner).HasColumnName("is_owner");
+        membership.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId);
+        membership.HasOne<IdentityUser>().WithMany().HasForeignKey(x => x.UserId);
+
+        var profile = modelBuilder.Entity<CompanyProfile>();
+        profile.ToTable("company_profiles");
+        profile.HasKey(x => x.TenantId);
+        profile.Property(x => x.TenantId).HasColumnName("tenant_id").ValueGeneratedNever();
+        profile.Property(x => x.Description).HasColumnName("description").HasMaxLength(1000);
+        profile.HasOne<Tenant>().WithOne().HasForeignKey<CompanyProfile>(x => x.TenantId);
+        profile.HasQueryFilter(x => x.TenantId == CurrentTenantId);
     }
 }

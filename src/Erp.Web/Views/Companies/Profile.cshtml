@@ -1,0 +1,21 @@
+@model CompanyProfileForm
+@inject Erp.Application.Tenancy.TenantContext TenantContext
+@{
+    var company = TenantContext.Company!;
+    ViewData["Title"] = company.Name;
+}
+<h1>@company.Name</h1>
+@if (company.IsOwner)
+{
+    <form method="post" asp-action="Profile" asp-route-tenantSlug="@company.Slug" class="col-lg-7">
+        <label asp-for="Description" class="form-label">Company description</label>
+        <textarea asp-for="Description" class="form-control" rows="4" maxlength="1000"></textarea>
+        <span asp-validation-for="Description" class="text-danger"></span>
+        <button type="submit" class="btn btn-primary mt-3">Save profile</button>
+    </form>
+}
+else
+{
+    <h2 class="h5">Company description</h2>
+    <p>@(string.IsNullOrEmpty(Model.Description) ? "No description yet." : Model.Description)</p>
+}

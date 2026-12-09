@@ -4,9 +4,22 @@ ASP.NET Core MVC modular monolith for a shared-schema PostgreSQL ERP. The applic
 
 ## Accounts
 
-Open `/account/register` to create a global account with an email address and password. Registration starts a browser session. Returning users can sign in at `/account/login` and use **Log out** in the header to end the session. Tenant membership and roles require separate provisioning in a later phase.
+Open `/account/register` to create a global account with an email address and password. Registration starts a browser session. Returning users can sign in at `/account/login` and use **Log out** in the header to end the session.
 
 ASP.NET Core Identity hashes passwords and temporarily locks an account after five failed attempts. Forms require antiforgery tokens. The authentication cookie is session-only, Secure and HttpOnly. Use localhost for the local Compose demo and HTTPS for other hosts. The Compose migration service applies `AddGlobalIdentity` when rebuilding the stack.
+
+## Companies and tenant isolation
+
+Register the intended accounts first. A platform operator with access to the local Compose stack can create a company and assign its owner atomically, then grant read access to other registered users. Substitute actual account emails in these examples.
+
+```sh
+docker compose run --rm --no-deps web company-create north "North Company" owner@example.test
+docker compose run --rm --no-deps web company-add-member north member@example.test
+```
+
+After signing in, open **Companies** (`/companies`) and select a company. Each `/t/{tenantSlug}` request resolves an active membership and active company from PostgreSQL. Separate tabs can use separate companies. Owners can edit the company description and members can read it. An inaccessible company returns HTTP 404.
+
+The company directory uses the platform tenant registry and membership tables. Company profile reads use a request-scoped EF query filter. The profile primary key is also the foreign key to its tenant. Writes use the validated context, and both synchronous and asynchronous tracked saves check ownership. With no company context, profile queries return no rows and profile writes are rejected. The `CompanyTenancy` migration adds both tables without assigning existing accounts to companies.
 
 ## Projects
 

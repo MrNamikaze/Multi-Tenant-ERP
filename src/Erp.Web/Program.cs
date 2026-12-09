@@ -1,11 +1,17 @@
 using Erp.Infrastructure.Persistence;
+using Erp.Application.Tenancy;
+using Erp.Infrastructure.Tenancy;
+using Erp.Web.Tenancy;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 var migrate = args.Contains("--migrate");
-var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--migrate").ToArray());
+var companyCommand = args.FirstOrDefault() is "company-create" or "company-add-member";
+var builder = WebApplication.CreateBuilder(companyCommand ? [] : args.Where(arg => arg != "--migrate").ToArray());
+builder.Services.AddScoped<TenantContext>();
+builder.Services.AddScoped<CompanyDirectory>();
 builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
@@ -31,6 +37,12 @@ builder.Services.AddDbContext<ErpDbContext>((services, options) =>
 builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("postgres");
 
 var app = builder.Build();
+if (companyCommand)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await CompanyCommand.RunAsync(scope.ServiceProvider, args);
+    return;
+}
 if (migrate)
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -44,8 +56,10 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<TenantMiddleware>();
 app.MapStaticAssets();
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
