@@ -1,0 +1,29 @@
+@using Erp.Application.Tenancy
+@using Erp.Domain.Modules.Tenancy
+@inject TenantContext Tenant
+@{
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var action = ViewContext.RouteData.Values["action"]?.ToString();
+    string? Current(bool active) => active ? "page" : null;
+}
+<aside class="app-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-label="Workspace navigation">
+    <div class="sidebar-head">
+        <a class="brand" asp-controller="Dashboard" asp-action="Index"><span class="brand-mark" aria-hidden="true">E</span>Multi-Tenant ERP</a>
+        <button class="btn-close btn-close-white d-lg-none" type="button" data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close navigation"></button>
+    </div>
+    <nav class="side-nav" aria-label="Workspace">
+        <div class="nav-label">Workspace</div>
+        <a asp-controller="Dashboard" asp-action="Index" aria-current="@Current(controller == "Dashboard")"><span aria-hidden="true">◫</span>Dashboard</a>
+        <a asp-controller="Companies" asp-action="Index" aria-current="@Current(controller == "Companies" && action == "Index")"><span aria-hidden="true">▤</span>Companies</a>
+        @if (Tenant.Company is { } company)
+        {
+            <div class="nav-label">@company.Name</div>
+            <a asp-controller="Companies" asp-action="Profile" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "Companies" && action == "Profile")"><span aria-hidden="true">▧</span>Company profile</a>
+            @if (Tenant.Allows(CompanyPermissions.UsersRead))
+            {
+                <a asp-controller="CompanyAccess" asp-action="Users" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "CompanyAccess" && action == "Users")"><span aria-hidden="true">◎</span>Users and roles</a>
+            }
+        }
+    </nav>
+    <a class="status-link" asp-controller="Home" asp-action="Index" aria-current="@Current(controller == "Home" && action == "Index")">System status</a>
+</aside>

@@ -4,6 +4,8 @@ ASP.NET Core MVC modular monolith for a shared-schema PostgreSQL ERP. The applic
 
 ## Accounts
 
+After registration or login, the application opens the [dashboard](http://localhost:5080/dashboard). It shows the signed-in user's active companies, ownership and custom role assignments. Open a company to see its profile and permitted company navigation. On smaller screens, use the menu button in the navbar to open the sidebar. The public status page remains available at `/`.
+
 Open `/account/register` to create a global account with an email address and password. Registration starts a browser session. Returning users can sign in at `/account/login` and use **Log out** in the header to end the session.
 
 ASP.NET Core Identity hashes passwords and temporarily locks an account after five failed attempts. Forms require antiforgery tokens. The authentication cookie is session-only, Secure and HttpOnly. Use localhost for the local Compose demo and HTTPS for other hosts. The Compose migration service applies `AddGlobalIdentity` when rebuilding the stack.

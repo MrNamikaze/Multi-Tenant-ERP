@@ -1,0 +1,29 @@
+@model IReadOnlyList<DashboardCompany>
+@{ ViewData["Title"] = "Dashboard"; }
+<div class="page-heading"><h1>Dashboard</h1><p>Your company memberships and access at a glance.</p></div>
+<section class="metric-grid" aria-label="Membership overview">
+    <div class="metric"><span class="metric-label">Active companies</span><strong>@Model.Count</strong></div>
+    <div class="metric"><span class="metric-label">Owned by you</span><strong>@Model.Count(c => c.IsOwner)</strong></div>
+    <div class="metric"><span class="metric-label">Custom role assignments</span><strong>@Model.Count(c => c.HasCustomRole && !c.IsOwner)</strong></div>
+</section>
+<section class="company-panel" aria-labelledby="my-companies">
+    <header class="panel-header"><h2 id="my-companies">My companies</h2><a asp-controller="Companies" asp-action="Index">Company directory</a></header>
+    @if (Model.Count == 0)
+    {
+        <div class="empty-state"><h3>No active companies</h3><p>Ask a company owner to add your registered email to their company.</p></div>
+    }
+    else
+    {
+        <ul class="workspace-list">
+        @foreach (var company in Model)
+        {
+            <li><a asp-controller="Companies" asp-action="Profile" asp-route-tenantSlug="@company.Slug">
+                <span class="company-monogram" aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(company.Name).ToUpperInvariant()</span>
+                <span class="workspace-name"><strong>@company.Name</strong><small>@company.Slug</small></span>
+                <span class="role-label">@(company.IsOwner ? "Owner" : company.HasCustomRole ? "Custom role" : "Member")</span>
+                <span aria-hidden="true">→</span>
+            </a></li>
+        }
+        </ul>
+    }
+</section>

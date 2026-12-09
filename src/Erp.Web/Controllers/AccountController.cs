@@ -11,12 +11,12 @@ namespace Erp.Web.Controllers;
 public sealed class AccountController(UserManager<IdentityUser> users, SignInManager<IdentityUser> sessions) : Controller
 {
     [HttpGet("register")]
-    public IActionResult Register() => User.Identity?.IsAuthenticated == true ? Redirect("~/") : View();
+    public IActionResult Register() => User.Identity?.IsAuthenticated == true ? RedirectToAction("Index", "Dashboard") : View();
 
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterForm form)
     {
-        if (User.Identity?.IsAuthenticated == true) return Redirect("~/");
+        if (User.Identity?.IsAuthenticated == true) return RedirectToAction("Index", "Dashboard");
         if (!ModelState.IsValid) return View(form);
 
         var email = form.Email.Trim();
@@ -44,13 +44,13 @@ public sealed class AccountController(UserManager<IdentityUser> users, SignInMan
         }
 
         await sessions.SignInAsync(user, isPersistent: false);
-        return Redirect("~/");
+        return RedirectToAction("Index", "Dashboard");
     }
 
     [HttpGet("login")]
     public IActionResult Login(string? returnUrl = null)
     {
-        if (User.Identity?.IsAuthenticated == true) return Redirect("~/");
+        if (User.Identity?.IsAuthenticated == true) return RedirectToAction("Index", "Dashboard");
         ViewData["ReturnUrl"] = returnUrl;
         return View();
     }
@@ -58,14 +58,14 @@ public sealed class AccountController(UserManager<IdentityUser> users, SignInMan
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginForm form, string? returnUrl = null)
     {
-        if (User.Identity?.IsAuthenticated == true) return Redirect("~/");
+        if (User.Identity?.IsAuthenticated == true) return RedirectToAction("Index", "Dashboard");
         ViewData["ReturnUrl"] = returnUrl;
         if (!ModelState.IsValid) return View(form);
 
         var result = await sessions.PasswordSignInAsync(form.Email.Trim(), form.Password,
             isPersistent: false, lockoutOnFailure: true);
         if (result.Succeeded)
-            return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : Redirect("~/");
+            return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl) : RedirectToAction("Index", "Dashboard");
 
         ModelState.AddModelError("", "Unable to log in with these credentials.");
         return View(form);

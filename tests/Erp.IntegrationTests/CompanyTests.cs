@@ -39,6 +39,12 @@ public class CompanyTests
         Assert.Contains("Alpha Company", await alice.GetStringAsync("/companies"));
         Assert.Contains("Beta Company", await alice.GetStringAsync("/companies"));
         Assert.DoesNotContain("Alpha Company", await bob.GetStringAsync("/companies"));
+        var bobDashboard = await bob.GetStringAsync("/dashboard");
+        Assert.Contains("Beta Company", bobDashboard);
+        Assert.DoesNotContain("Alpha Company", bobDashboard);
+        Assert.Contains("Alpha Company", await alice.GetStringAsync("/dashboard"));
+        Assert.Contains("/t/alpha/access/users", await alice.GetStringAsync("/t/alpha"));
+        Assert.DoesNotContain("/t/beta/access/users", await alice.GetStringAsync("/t/beta"));
         Assert.Equal(HttpStatusCode.NotFound, (await bob.GetAsync("/t/alpha")).StatusCode);
         Assert.Equal(HttpStatusCode.Redirect, (await PostForm(alice, "/t/alpha", "/t/alpha",
             new() { ["Description"] = "Alpha details" })).StatusCode);
@@ -67,6 +73,7 @@ public class CompanyTests
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.NotFound, (await alice.GetAsync("/t/beta")).StatusCode);
         Assert.DoesNotContain("Beta Company", await alice.GetStringAsync("/companies"));
+        Assert.DoesNotContain("Beta Company", await alice.GetStringAsync("/dashboard"));
         db.Attach(a).Property(x => x.Status).CurrentValue = "suspended";
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.NotFound, (await alice.GetAsync("/t/alpha")).StatusCode);

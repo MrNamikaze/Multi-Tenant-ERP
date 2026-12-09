@@ -6,10 +6,6 @@
     ViewData["Title"] = company.Name;
 }
 <h1>@company.Name</h1>
-@if (TenantContext.Allows(CompanyPermissions.UsersRead))
-{
-    <p><a asp-controller="CompanyAccess" asp-action="Users" asp-route-tenantSlug="@company.Slug">Users and roles</a></p>
-}
 @if (TenantContext.Allows(CompanyPermissions.ProfileEdit))
 {
     <form method="post" asp-action="Profile" asp-route-tenantSlug="@company.Slug" class="col-lg-7">

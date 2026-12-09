@@ -34,6 +34,8 @@ public class AccountTests
         registration["ConfirmPassword"] = password;
         var created = await PostForm(browser, "/account/register", "/account/register", registration);
         Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
+        Assert.Equal("/dashboard", created.Headers.Location?.OriginalString);
+        Assert.Contains("No active companies", await browser.GetStringAsync("/dashboard"));
         Assert.Contains(email, await browser.GetStringAsync("/"));
         var user = await database.Users.AsNoTracking().SingleAsync();
         Assert.NotNull(user.PasswordHash);
@@ -46,6 +48,7 @@ public class AccountTests
         Assert.Contains(email, await browser.GetStringAsync("/"));
         Assert.Equal(HttpStatusCode.Redirect, (await PostForm(browser, "/", "/account/logout", [])).StatusCode);
         Assert.DoesNotContain(email, await browser.GetStringAsync("/"));
+        Assert.Equal(HttpStatusCode.Redirect, (await browser.GetAsync("/dashboard")).StatusCode);
 
         var duplicate = await PostForm(browser, "/account/register", "/account/register", registration);
         Assert.Contains("Unable to register", await duplicate.Content.ReadAsStringAsync());
@@ -59,7 +62,7 @@ public class AccountTests
         credentials["returnUrl"] = "https://outside.example/";
         var login = await PostForm(browser, "/account/login", "/account/login", credentials);
         Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
-        Assert.Equal("/", login.Headers.Location?.OriginalString);
+        Assert.Equal("/dashboard", login.Headers.Location?.OriginalString);
         Assert.Contains(email, await browser.GetStringAsync("/"));
     }
 }

@@ -1,3 +1,9 @@
+@using Erp.Application.Tenancy
+@inject TenantContext Tenant
+@{
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var email = User.Identity?.Name;
+}
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -5,26 +11,32 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] · Multi-Tenant ERP</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/app.css" asp-append-version="true" />
 </head>
-<body>
-    <header class="border-bottom py-3"><div class="container d-flex align-items-center justify-content-between flex-wrap gap-3">
-        <a class="navbar-brand fw-semibold" asp-controller="Home" asp-action="Index">Multi-Tenant ERP</a>
-        <nav aria-label="Account" class="d-flex align-items-center gap-3">
-        @if (User.Identity?.IsAuthenticated == true)
-        {
-            <span>@User.Identity.Name</span>
-            <a asp-controller="Companies" asp-action="Index">Companies</a>
-            <form asp-controller="Account" asp-action="Logout" method="post">
-                <button class="btn btn-outline-secondary" type="submit">Log out</button>
-            </form>
-        }
-        else
-        {
-            <a asp-controller="Account" asp-action="Login">Log in</a>
-            <a class="btn btn-primary" asp-controller="Account" asp-action="Register">Register</a>
-        }
-        </nav>
-    </div></header>
-    <main class="container py-5">@RenderBody()</main>
+<body class="@(signedIn ? "workspace-shell" : "public-shell")">
+    <a href="#main-content" class="skip-link visually-hidden-focusable">Skip to content</a>
+    @if (signedIn) { <partial name="_Sidebar" /> }
+    <div class="app-body">
+        <header class="topbar">
+            @if (signedIn)
+            {
+                <div class="topbar-context">
+                    <button class="menu-button d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open navigation">☰</button>
+                    <span>@(Tenant.Company?.Name ?? "Workspace")</span>
+                </div>
+                <nav class="account-nav" aria-label="Account">
+                    <span class="account-email" title="@email">@email</span>
+                    <form asp-controller="Account" asp-action="Logout" method="post"><button class="quiet-button" type="submit">Log out</button></form>
+                </nav>
+            }
+            else
+            {
+                <a class="brand" asp-controller="Home" asp-action="Index"><span class="brand-mark" aria-hidden="true">E</span>Multi-Tenant ERP</a>
+                <nav class="account-nav" aria-label="Account"><a asp-controller="Account" asp-action="Login">Log in</a><a class="btn btn-primary" asp-controller="Account" asp-action="Register">Register</a></nav>
+            }
+        </header>
+        <main class="main-content" id="main-content" tabindex="-1">@RenderBody()</main>
+    </div>
+    <script defer src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
