@@ -1,0 +1,34 @@
+@model ApprovalDetails
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ var r = Model.Request; ViewData["Title"] = "Approval request"; }
+<a asp-action="Index" asp-route-tenantSlug="@Tenant.Company!.Slug">Back to approvals</a>
+<h1 class="mt-3">Stock @r.Action approval</h1>
+<p><strong>@r.Reference</strong> · @r.Status · Workflow version @r.Version</p>
+<dl>
+    <dt>Requested by</dt><dd>@Model.Requester · @r.SubmittedAt.ToString("yyyy-MM-dd HH:mm") UTC</dd>
+    <dt>Product</dt><dd>@Model.Product · @r.Quantity @r.BaseUnit</dd>
+    @if (Model.Source is not null) { <dt>Source warehouse</dt><dd>@Model.Source</dd> }
+    @if (Model.Destination is not null) { <dt>Destination warehouse</dt><dd>@Model.Destination</dd> }
+</dl>
+<h2 class="h5">Approval steps</h2>
+<ol>
+@foreach (var step in Model.Steps)
+{
+    <li>@step.Approver
+        @if (step.Decision is { } d)
+        { <span> · @(d.Approved ? "Approved" : "Rejected") · @d.DecidedAt.ToString("yyyy-MM-dd HH:mm") UTC @d.Comment</span> }
+        else if (r.Step == step.Number && r.Status == Erp.Domain.Modules.Approval.ApprovalStatus.Pending)
+        { <strong> · Awaiting decision</strong> }
+    </li>
+}
+</ol>
+@if (Model.CanDecide)
+{
+    <form asp-action="Decision" asp-route-tenantSlug="@Tenant.Company!.Slug" asp-route-id="@r.Id" method="post" class="col-lg-7">
+        <input type="hidden" name="step" value="@r.Step" />
+        <label class="form-label" for="comment">Comment (required for rejection)</label>
+        <textarea class="form-control mb-3" id="comment" name="comment" maxlength="500"></textarea>
+        <button class="btn btn-primary" name="outcome" value="approve">Approve</button>
+        <button class="btn btn-outline-danger" name="outcome" value="reject">Reject</button>
+    </form>
+}

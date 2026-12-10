@@ -16,7 +16,11 @@ public sealed class TenantContext
     public CompanyAccess? Company { get; private set; }
     private IReadOnlyCollection<string> permissions = [];
 
-    public bool Allows(string permission) => Company is not null && permissions.Contains(permission);
+    public bool Allows(string permission) => Company is not null && (permissions.Contains(permission)
+        || (permission == CompanyPermissions.MasterRead && permissions.Contains(CompanyPermissions.MasterManage))
+        || (permission == CompanyPermissions.InventoryRead && permissions.Contains(CompanyPermissions.InventoryPost))
+        || (permission == CompanyPermissions.PurchaseRead && permissions.Any(p => p is CompanyPermissions.PurchaseRequest
+            or CompanyPermissions.PurchaseOrder or CompanyPermissions.PurchaseReceive)));
 
     public void Initialize(CompanyAccess company)
     {

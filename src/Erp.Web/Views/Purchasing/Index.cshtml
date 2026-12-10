@@ -1,0 +1,15 @@
+@model PurchaseList
+@using Erp.Domain.Modules.Tenancy
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = "Purchasing"; var slug = Tenant.Company!.Slug; }
+<h1>Purchasing</h1>
+@if (Tenant.Allows(CompanyPermissions.PurchaseRequest))
+{ <p><a class="btn btn-primary" asp-action="NewRequest" asp-route-tenantSlug="@slug">New purchase request</a></p> }
+<h2 class="h4">Purchase requests and orders</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Purchase request</th><th>Purpose</th><th>Submitted (UTC)</th><th>Purchase order</th></tr></thead>
+<tbody>@foreach (var row in Model.Rows)
+{ <tr><td><a asp-action="Requisition" asp-route-tenantSlug="@slug" asp-route-id="@row.Id">@row.Number</a></td><td>@row.Purpose</td><td>@row.SubmittedAt.ToString("yyyy-MM-dd")</td>
+<td>@if (row.OrderId.HasValue) { <a asp-action="Order" asp-route-tenantSlug="@slug" asp-route-id="@row.OrderId">@row.OrderNumber</a> } else { <span>Awaiting order</span> }</td></tr> }
+@if (Model.Rows.Count == 0) { <tr><td colspan="4">No purchase requests on this page.</td></tr> }</tbody></table></div>
+<nav class="d-flex gap-3">@if (Model.Page > 1) { <a asp-action="Index" asp-route-tenantSlug="@slug" asp-route-page="@(Model.Page-1)">Previous</a> }
+@if (Model.More) { <a asp-action="Index" asp-route-tenantSlug="@slug" asp-route-page="@(Model.Page+1)">Next</a> }</nav>

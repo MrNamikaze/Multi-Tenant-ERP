@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.Testing;
 using System.Net;
 using System.Text.RegularExpressions;
 
@@ -17,5 +18,16 @@ internal static class BrowserForms
         });
         return await browser.PostAsync(action, body);
     }
-}
 
+    internal static async Task<HttpClient> Register(WebApplicationFactory<Program> host, string email)
+    {
+        var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
+        const string password = "Synthetic-Password-42";
+        var result = await PostForm(client, "/account/register", "/account/register", new()
+        {
+            ["Email"] = email, ["Password"] = password, ["ConfirmPassword"] = password
+        });
+        Assert.Equal(HttpStatusCode.Redirect, result.StatusCode);
+        return client;
+    }
+}

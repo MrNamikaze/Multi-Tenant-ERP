@@ -18,10 +18,27 @@
         @if (Tenant.Company is { } company)
         {
             <div class="nav-label">@company.Name</div>
+            @if (Tenant.Allows(CompanyPermissions.PurchaseRead))
+            {
+                <a asp-controller="Purchasing" asp-action="Index" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "Purchasing")">Purchasing</a>
+            }
+            <a asp-controller="Approvals" asp-action="Index" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "Approvals")">Approvals</a>
+            @if (Tenant.Allows(CompanyPermissions.InventoryRead))
+            {
+                <a asp-controller="Inventory" asp-action="Index" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "Inventory")">Inventory</a>
+            }
             <a asp-controller="Companies" asp-action="Profile" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "Companies" && action == "Profile")"><span aria-hidden="true">▧</span>Company profile</a>
             @if (Tenant.Allows(CompanyPermissions.UsersRead))
             {
                 <a asp-controller="CompanyAccess" asp-action="Users" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "CompanyAccess" && action == "Users")"><span aria-hidden="true">◎</span>Users and roles</a>
+            }
+            @if (Tenant.Allows(CompanyPermissions.MasterRead))
+            {
+                <div class="nav-label">Master data</div>
+                @foreach (var resource in new[] { "Branches", "Warehouses", "Products", "Suppliers" })
+                {
+                    <a asp-controller="@resource" asp-action="Index" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == resource)">@resource</a>
+                }
             }
         }
     </nav>

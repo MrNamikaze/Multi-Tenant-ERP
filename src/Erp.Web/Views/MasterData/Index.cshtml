@@ -1,0 +1,42 @@
+@model MasterList
+@using Erp.Domain.Modules.Tenancy
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{
+    string title = ViewContext.RouteData.Values["controller"]!.ToString()!;
+    ViewData["Title"] = title;
+    bool manage = Tenant.Allows(CompanyPermissions.MasterManage);
+}
+<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4">
+    <h1 class="mb-0">@title</h1>
+    @if (manage) { <a asp-route-tenantSlug="@Tenant.Company!.Slug" asp-action="Create" class="btn btn-primary">Add @ViewData["Item"]</a> }
+</div>
+<form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3">
+    <div><label for="search" class="form-label">Search</label><input class="form-control" id="search" name="search" value="@Model.Search" placeholder="Code or name" /></div>
+    <div><label for="status" class="form-label">Status</label><select id="status" name="status" class="form-select">
+        @foreach (var status in new[] { "all", "active", "inactive" })
+        { <option value="@status" selected="@(status == Model.Status)">@System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(status)</option> }
+    </select></div>
+    <div><label for="sort" class="form-label">Sort by</label><select id="sort" name="sort" class="form-select">
+        <option value="name" selected="@(Model.Sort == "name")">Name</option>
+        <option value="code" selected="@(Model.Sort == "code")">@(title == "Products" ? "SKU" : "Code")</option>
+    </select></div>
+    <button class="btn btn-outline-primary">Apply</button>
+</form>
+<div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>@(title == "Products" ? "SKU" : "Code")</th><th>Name</th><th>Status</th></tr></thead>
+    <tbody>
+    @foreach (var row in Model.Rows)
+    {
+        <tr><td>@row.Code</td><td><a asp-route-tenantSlug="@Tenant.Company!.Slug" asp-action="Detail" asp-route-id="@row.Id">@row.Name</a></td><td>@(row.IsActive ? "Active" : "Inactive")</td></tr>
+    }
+    @if (Model.Rows.Count == 0) { <tr><td colspan="3">No records found.</td></tr> }
+    </tbody>
+</table></div>
+<nav aria-label="Pages" class="d-flex align-items-center gap-3">
+    @if (Model.Page > 1)
+    { <a asp-route-tenantSlug="@Tenant.Company!.Slug" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-search="@Model.Search" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort">Previous</a> }
+    <span>Page @Model.Page</span>
+    @if (Model.HasMore)
+    { <a asp-route-tenantSlug="@Tenant.Company!.Slug" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-search="@Model.Search" asp-route-status="@Model.Status" asp-route-sort="@Model.Sort">Next</a> }
+</nav>
+

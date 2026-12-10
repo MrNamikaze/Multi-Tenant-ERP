@@ -1,0 +1,26 @@
+@model StockForm
+@using Erp.Domain.Modules.Inventory
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = $"Stock {Model.Action}"; }
+<a asp-action="Index" asp-route-tenantSlug="@Tenant.Company!.Slug">Back to inventory</a>
+<h1 class="mt-3">@ViewData["Title"]</h1>
+@if (Model.Products.Count == 0 || Model.Warehouses.Count < (Model.Action == StockAction.Transfer ? 2 : 1))
+{
+    <p>This movement requires an active product and @(Model.Action == StockAction.Transfer ? "two active warehouses" : "an active warehouse") in active branches.</p>
+}
+<form method="post" asp-antiforgery="true" class="col-lg-7">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input type="hidden" asp-for="RequestId" />
+    <div class="mb-3"><label asp-for="ProductId" class="form-label"></label><select asp-for="ProductId" asp-items="Model.Products" class="form-select" required><option value="">Select product</option></select></div>
+    @if (Model.Action != StockAction.In)
+    {
+        <div class="mb-3"><label asp-for="SourceId" class="form-label"></label><select asp-for="SourceId" asp-items="Model.Warehouses" class="form-select" required><option value="">Select source</option></select></div>
+    }
+    @if (Model.Action != StockAction.Out)
+    {
+        <div class="mb-3"><label asp-for="DestinationId" class="form-label"></label><select asp-for="DestinationId" asp-items="Model.Warehouses" class="form-select" required><option value="">Select destination</option></select></div>
+    }
+    <div class="mb-3"><label asp-for="Quantity" class="form-label">Quantity in base units</label><input asp-for="Quantity" class="form-control" type="number" min="1" step="1" required /></div>
+    <div class="mb-3"><label asp-for="Reference" class="form-label">Reference or reason</label><input asp-for="Reference" class="form-control" maxlength="160" required /></div>
+    <button class="btn btn-primary" type="submit">Submit movement</button>
+</form>

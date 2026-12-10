@@ -13,6 +13,9 @@ var companyCommand = args.FirstOrDefault() is "company-create" or "company-add-m
 var builder = WebApplication.CreateBuilder(companyCommand ? [] : args.Where(arg => arg != "--migrate").ToArray());
 builder.Services.AddScoped<TenantContext>();
 builder.Services.AddScoped<CompanyDirectory>();
+builder.Services.AddScoped<Erp.Infrastructure.Purchasing.PurchasingService>();
+builder.Services.AddScoped<Erp.Infrastructure.Approval.ApprovalEngine>();
+builder.Services.AddScoped<Erp.Infrastructure.Inventory.StockPostingService>();
 builder.Services.AddAuthorization(options =>
 {
     foreach (var permission in CompanyPermissions.All)

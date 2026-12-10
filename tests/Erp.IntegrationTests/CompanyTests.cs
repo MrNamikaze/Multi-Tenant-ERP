@@ -135,16 +135,4 @@ public class CompanyTests
         Assert.Equal(HttpStatusCode.Redirect, (await PostForm(owner, users, assign, [])).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await member.GetAsync(users)).StatusCode);
     }
-
-    private static async Task<HttpClient> Register(WebApplicationFactory<Program> host, string email)
-    {
-        var client = host.CreateClient(new() { BaseAddress = new Uri("https://localhost"), AllowAutoRedirect = false });
-        const string password = "Synthetic-Password-42";
-        var result = await PostForm(client, "/account/register", "/account/register", new()
-        {
-            ["Email"] = email, ["Password"] = password, ["ConfirmPassword"] = password
-        });
-        Assert.Equal(HttpStatusCode.Redirect, result.StatusCode);
-        return client;
-    }
 }

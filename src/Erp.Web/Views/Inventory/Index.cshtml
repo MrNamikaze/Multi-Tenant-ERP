@@ -1,0 +1,35 @@
+@model InventoryOverview
+@using Erp.Domain.Modules.Tenancy
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = "Inventory"; var slug = Tenant.Company!.Slug; }
+<h1>Inventory</h1>
+@if (Tenant.Allows(CompanyPermissions.InventoryPost))
+{
+    <nav class="d-flex flex-wrap gap-2 mb-4" aria-label="Post a movement">
+        <a class="btn btn-primary" asp-action="Movement" asp-route-tenantSlug="@slug" asp-route-kind="stock-in">Stock In</a>
+        <a class="btn btn-outline-primary" asp-action="Movement" asp-route-tenantSlug="@slug" asp-route-kind="stock-out">Stock Out</a>
+        <a class="btn btn-outline-primary" asp-action="Movement" asp-route-tenantSlug="@slug" asp-route-kind="stock-transfer">Stock Transfer</a>
+    </nav>
+}
+<h2 class="h4">Stock on hand</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Warehouse</th><th>On hand</th></tr></thead>
+<tbody>
+@foreach (var row in Model.Balances)
+{ <tr><td>@row.Product</td><td>@row.Warehouse</td><td>@row.Quantity @row.Unit</td></tr> }
+@if (Model.Balances.Count == 0) { <tr><td colspan="3">No balances on this page.</td></tr> }
+</tbody></table></div>
+<nav class="d-flex gap-3" aria-label="Balance pages">
+@if (Model.BalancePage > 1) { <a asp-action="Index" asp-route-tenantSlug="@slug" asp-route-balancePage="@(Model.BalancePage - 1)" asp-route-historyPage="@Model.HistoryPage">Previous balances</a> }
+@if (Model.MoreBalances) { <a asp-action="Index" asp-route-tenantSlug="@slug" asp-route-balancePage="@(Model.BalancePage + 1)" asp-route-historyPage="@Model.HistoryPage">Next balances</a> }
+</nav>
+<h2 class="h4 mt-4">Movement history</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Posted (UTC)</th><th>Movement</th><th>Product</th><th>Source</th><th>Destination</th><th>Quantity</th><th>Reference</th></tr></thead>
+<tbody>
+@foreach (var row in Model.Movements)
+{ <tr><td>@row.PostedAt.ToString("yyyy-MM-dd HH:mm")</td><td>Stock @row.Action</td><td>@row.Product</td><td>@(row.Source ?? "—")</td><td>@(row.Destination ?? "—")</td><td>@row.Quantity @row.Unit</td><td>@row.Reference</td></tr> }
+@if (Model.Movements.Count == 0) { <tr><td colspan="7">No movements on this page.</td></tr> }
+</tbody></table></div>
+<nav class="d-flex gap-3" aria-label="History pages">
+@if (Model.HistoryPage > 1) { <a asp-action="Index" asp-route-tenantSlug="@slug" asp-route-balancePage="@Model.BalancePage" asp-route-historyPage="@(Model.HistoryPage - 1)">Previous movements</a> }
+@if (Model.MoreMovements) { <a asp-action="Index" asp-route-tenantSlug="@slug" asp-route-balancePage="@Model.BalancePage" asp-route-historyPage="@(Model.HistoryPage + 1)">Next movements</a> }
+</nav>

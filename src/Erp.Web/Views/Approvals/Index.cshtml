@@ -1,0 +1,27 @@
+@model ApprovalList
+@using Erp.Domain.Modules.Inventory
+@using Erp.Domain.Modules.Tenancy
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = "Approvals"; var slug = Tenant.Company!.Slug; }
+<h1>Approvals</h1>
+@if (Tenant.Allows(CompanyPermissions.ConfigureWorkflow))
+{
+    <h2 class="h5">Configure workflows</h2>
+    <nav class="d-flex gap-3 mb-4 flex-wrap" aria-label="Workflow configuration">
+    @foreach (var movement in Enum.GetValues<StockAction>())
+    { <a asp-action="Workflow" asp-route-tenantSlug="@slug" asp-route-movement="@movement">Stock @movement</a> }
+    </nav>
+}
+<h2 class="h5">Requests</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Reference</th><th>Movement</th><th>Quantity</th><th>Status</th><th>Step</th></tr></thead><tbody>
+@foreach (var request in Model.Requests)
+{
+    <tr><td><a asp-action="Detail" asp-route-id="@request.Id" asp-route-tenantSlug="@slug">@request.Reference</a></td>
+    <td>Stock @request.Action</td><td>@request.Quantity @request.BaseUnit</td><td>@request.Status</td><td>@request.Step</td></tr>
+}
+@if (Model.Requests.Count == 0) { <tr><td colspan="5">No approval requests on this page.</td></tr> }
+</tbody></table></div>
+<nav class="d-flex gap-3">
+@if (Model.Page > 1) { <a asp-action="Index" asp-route-tenantSlug="@slug" asp-route-page="@(Model.Page - 1)">Previous</a> }
+@if (Model.HasMore) { <a asp-action="Index" asp-route-tenantSlug="@slug" asp-route-page="@(Model.Page + 1)">Next</a> }
+</nav>

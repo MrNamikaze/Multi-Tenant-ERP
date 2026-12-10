@@ -1,12 +1,16 @@
 using Erp.Domain.Modules.Tenancy;
+using Erp.Domain.Modules.Approval;
+using Erp.Domain.Modules.Inventory;
+using Erp.Domain.Modules.MasterData;
 using Erp.Application.Tenancy;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Erp.Infrastructure.Persistence;
 
-public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantContext context) : IdentityUserContext<IdentityUser>(options)
+public sealed partial class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantContext context) : IdentityUserContext<IdentityUser>(options)
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
@@ -33,6 +37,8 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantC
             if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
                 continue;
             var owner = entry.Property(x => x.TenantId);
+            if (entry.State != EntityState.Added && entry.Entity is StockMovement or WorkflowVersion or ApprovalDecision)
+                throw new InvalidOperationException("Posted movements, published workflows and recorded decisions are immutable.");
             if (owner.CurrentValue != CurrentTenantId || owner.OriginalValue != CurrentTenantId)
                 throw new InvalidOperationException("Write requires matching company context.");
         }
@@ -41,6 +47,9 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantC
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        MapInventory(modelBuilder);
+        MapApproval(modelBuilder);
+        MapPurchasing(modelBuilder);
         modelBuilder.Entity<IdentityUser>().ToTable("users");
         var tenant = modelBuilder.Entity<Tenant>();
         tenant.ToTable("tenants", table =>
@@ -89,5 +98,36 @@ public sealed class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantC
         role.Property(x => x.Permissions).HasColumnName("permissions");
         role.HasIndex(x => new { x.TenantId, x.NormalizedName }).IsUnique().HasDatabaseName("ux_company_roles_name");
         role.HasQueryFilter(x => x.TenantId == CurrentTenantId);
+
+        var branch = MapMaster<Branch>(modelBuilder, "branches");
+        branch.Property(x => x.Address).HasColumnName("address").HasMaxLength(300);
+        branch.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+        var warehouse = MapMaster<Warehouse>(modelBuilder, "warehouses");
+        warehouse.Property(x => x.BranchId).HasColumnName("branch_id");
+        warehouse.HasOne<Branch>().WithMany().HasForeignKey(x => new { x.TenantId, x.BranchId })
+            .OnDelete(DeleteBehavior.Restrict);
+        warehouse.HasIndex(x => new { x.TenantId, x.BranchId, x.Code }).IsUnique();
+        var product = MapMaster<Product>(modelBuilder, "products");
+        product.Property(x => x.Code).HasColumnName("sku");
+        product.Property(x => x.BaseUnit).HasColumnName("base_unit").HasMaxLength(24);
+        product.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+        var supplier = MapMaster<Supplier>(modelBuilder, "suppliers");
+        supplier.Property(x => x.ContactEmail).HasColumnName("contact_email").HasMaxLength(254);
+        supplier.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+    }
+
+    private EntityTypeBuilder<T> MapMaster<T>(ModelBuilder modelBuilder, string table) where T : MasterRecord
+    {
+        var entity = modelBuilder.Entity<T>();
+        entity.ToTable(table);
+        entity.HasKey(x => new { x.TenantId, x.Id });
+        entity.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId);
+        entity.Property(x => x.TenantId).HasColumnName("tenant_id");
+        entity.Property(x => x.Id).HasColumnName("id").ValueGeneratedNever();
+        entity.Property(x => x.Code).HasColumnName("code").HasMaxLength(32);
+        entity.Property(x => x.Name).HasColumnName("name").HasMaxLength(160);
+        entity.Property(x => x.IsActive).HasColumnName("is_active");
+        entity.HasQueryFilter(x => x.TenantId == CurrentTenantId);
+        return entity;
     }
 }

@@ -1,0 +1,16 @@
+@model WorkflowForm
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = $"Stock {ViewContext.RouteData.Values["movement"]} workflow"; }
+<a asp-action="Index" asp-route-tenantSlug="@Tenant.Company!.Slug">Back to approvals</a>
+<h1 class="mt-3">@ViewData["Title"]</h1>
+<p>@(Model.Version == 0 ? "No published workflow." : $"Published version {Model.Version}.") Changes apply to new submissions.</p>
+<form method="post" asp-antiforgery="true" class="col-lg-7">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input asp-for="Version" type="hidden" />
+    <div class="form-check mb-3"><input class="form-check-input" asp-for="Enabled" /><label class="form-check-label" asp-for="Enabled">Require approval</label></div>
+    <div class="mb-3"><label class="form-label" asp-for="MinimumQuantity"></label><input class="form-control" asp-for="MinimumQuantity" min="1" required />
+    <small>Movements at or above this quantity require approval when enabled.</small></div>
+    <div class="mb-3"><label class="form-label" asp-for="Emails"></label><textarea asp-for="Emails" rows="5" class="form-control"></textarea>
+    <small>Enter one active company approver per line, starting with the first reviewer.</small></div>
+    <button class="btn btn-primary">Publish version</button>
+</form>

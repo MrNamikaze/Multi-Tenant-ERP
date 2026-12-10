@@ -37,6 +37,51 @@ Sign in as a company owner and open **Companies → select a company → Users a
 
 ASP.NET Core enforces these policies on the server. The current membership and role are resolved per request, including for existing sessions. Existing owners and ordinary members retain their access after the `CompanyAuthorization` migration. A composite foreign key binds each assigned role to its own company.
 
+## Master data
+
+Select a company and open **Master data** in the sidebar. Owners have full access. Grant a company role `masterdata.read` for lists and details, or `masterdata.manage` to also create, edit, deactivate and reactivate records across that company.
+
+| Directory | Fields and references |
+| --- | --- |
+| Branches | Company-unique code, name and optional address |
+| Warehouses | Branch, code unique within that branch, and name |
+| Products | Company-unique SKU, name and base unit |
+| Suppliers | Company-unique code, name and optional contact email |
+
+Create an active branch before adding a warehouse. Existing warehouses retain their branch when it is deactivated. Lists support search by code or name, status filters, sorting and pages of 25. Codes and SKUs are stored in uppercase. Inactive records retain their identifiers and can be found using the status filter.
+
+## Inventory
+
+Select a company and open **Inventory** to see on-hand balances by SKU and warehouse, and the movement history. Owners have full access. A role with `inventory.read` can view inventory across the company. Grant `inventory.adjust` to also post movements.
+
+| Movement | Warehouse selection | Effect |
+| --- | --- | --- |
+| Stock In | Destination | Adds units to the destination |
+| Stock Out | Source | Removes units when enough stock is available |
+| Stock Transfer | Two distinct warehouses in the same company | Debits the source and credits the destination atomically |
+
+Use an active product, active warehouses in active branches, a positive whole number of base units and a reference or reason. Posting records the actor and UTC time. Each form has a request ID so retrying the same submission posts it once. A PostgreSQL product row lock serializes balance changes for that company and SKU. Balances and history commit in the same transaction. The product base unit becomes fixed after its first movement.
+
+## Dynamic approval workflows
+
+Open **Companies → select a company → Approvals**. An owner can publish a workflow independently for Stock In, Stock Out and Stock Transfer. Enable approval, set the inclusive minimum quantity in product base units, and enter one approver email per line in review order. Eligible approvers are active company owners or members granted `approval.decide`. Use a separate requester account from the configured reviewers.
+
+Each publication creates a new version. New matching submissions stay pending under that version until all steps pass. Movements below the threshold and movement types without an enabled workflow post immediately. Disable a workflow by clearing **Require approval** and publishing. Earlier requests keep their original steps.
+
+The requester, assigned reviewers and company owner can inspect a request. Only the current assigned reviewer with active company access and decision permission can approve or reject the current step. Rejection requires a reason and closes the request. The history records the reviewer, outcome, UTC timestamp and comment.
+
+Pending requests do not reserve stock. Final approval rechecks product, base unit, warehouses and available balance. Inventory posting and the final decision commit together. If posting fails, the step stays pending for retry or rejection. Concurrent submissions and decisions are protected by database transaction locks.
+
+## Purchasing
+
+Select a company and open **Purchasing**. Submit a purchase request with a document number, purpose and one or more product quantities. Open the request to issue one PO for the requested lines. Select the supplier and receiving warehouse and enter a unit price in IDR for each product. The order retains the ordered quantities, base units and prices.
+
+Open the PO to record a goods receipt for an order line. Each receipt has its own company-unique number. Submit another receipt for a partial delivery or another product. A PO is **Issued** until stock posts, **Partially received** while only some ordered units have posted, and **Closed** once all ordered units have posted.
+
+Goods receipts use the company's Stock In workflow. A pending receipt counts against the quantity available to receive. Approval posts its stock once. Rejection releases its quantity for a replacement receipt with a new number. Repeating an identical receipt with the same number and actor returns the existing receipt. Concurrent deliveries cannot exceed the ordered quantity.
+
+Owners have all purchasing permissions. Company roles can receive `purchase.read`, `purchase.request`, `purchase.order` and `purchase.receive`. Each write permission includes read access. A receiver can post goods against a PO without permission to adjust inventory directly.
+
 ## Projects
 
 | Project | Responsibility |

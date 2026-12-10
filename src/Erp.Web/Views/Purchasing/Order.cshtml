@@ -1,0 +1,31 @@
+@model OrderDetail
+@using Erp.Domain.Modules.Tenancy
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = $"Purchase order {Model.Order.Number}"; var slug = Tenant.Company!.Slug; }
+<a asp-action="Index" asp-route-tenantSlug="@slug">Back to purchasing</a>
+<h1>@ViewData["Title"]</h1>
+<p><strong>@Model.Status</strong> · <a asp-action="Requisition" asp-route-tenantSlug="@slug" asp-route-id="@Model.Order.RequestId">@Model.RequestNumber</a></p>
+<dl><dt>Supplier</dt><dd>@Model.Supplier</dd><dt>Receiving warehouse</dt><dd>@Model.Warehouse</dd></dl>
+<div asp-validation-summary="All" class="text-danger"></div>
+<div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Ordered</th><th>Unit price (IDR)</th><th>Received</th><th>Pending approval</th><th>Open to receive</th></tr></thead><tbody>
+@foreach (var row in Model.Items)
+{ <tr><td>@row.Product</td><td>@row.Quantity @row.Unit</td><td>@row.Price.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("id-ID"))</td><td>@row.Received</td><td>@row.Pending</td><td>@row.Available</td></tr> }
+</tbody></table></div><p><strong>Order total</strong> IDR @Model.Items.Sum(x => x.Price * x.Quantity).ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("id-ID"))</p>
+@if (Tenant.Allows(CompanyPermissions.PurchaseReceive) && Model.Items.Any(x => x.Available > 0))
+{
+    <h2 class="h4 mt-4">Record goods receipt</h2>
+    <form method="post" asp-action="Receive" asp-route-tenantSlug="@slug" asp-route-id="@Model.Order.Id" class="col-lg-7">
+    <label class="form-label" for="gr-number">Receipt number</label><input id="gr-number" name="Number" value="@Model.Form.Number" maxlength="40" class="form-control mb-2" required />
+    <label class="form-label" for="line">Order line</label><select id="line" name="ProductId" class="form-select mb-2" required><option value="">Select product</option>
+    @foreach (var row in Model.Items.Where(x => x.Available > 0))
+    { <option value="@row.ProductId" selected="@(row.ProductId == Model.Form.ProductId)">@row.Product (@row.Available @row.Unit open)</option> }</select>
+    <label class="form-label" for="received">Delivered quantity</label><input id="received" name="Quantity" type="number" min="1" step="1" value="@(Model.Form.Quantity > 0 ? Model.Form.Quantity.ToString() : "")" class="form-control mb-3" required />
+    <button class="btn btn-primary">Submit receipt</button></form>
+}
+<h2 class="h4 mt-4">Goods receipts</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Number</th><th>Product</th><th>Quantity</th><th>Status</th><th>Submitted (UTC)</th></tr></thead><tbody>
+@foreach (var gr in Model.Receipts)
+{ <tr><td>@gr.Number</td><td>@gr.Product</td><td>@gr.Quantity @gr.Unit</td><td>@gr.Status</td><td>@gr.SubmittedAt.ToString("yyyy-MM-dd HH:mm")</td></tr> }
+@if (Model.Receipts.Count == 0) { <tr><td colspan="5">No goods receipts recorded.</td></tr> }
+</tbody></table></div>
+

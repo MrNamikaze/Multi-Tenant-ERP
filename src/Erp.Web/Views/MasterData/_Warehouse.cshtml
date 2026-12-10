@@ -1,0 +1,8 @@
+@model WarehouseForm
+<label asp-for="BranchId" class="form-label"></label>
+<select asp-for="BranchId" asp-items="Model.Branches" class="form-select" required><option value="">Select a branch</option></select>
+<span asp-validation-for="BranchId" class="text-danger"></span>
+@if (!Model.Branches.Any())
+{
+    <p class="mt-2">Create or activate a <a asp-controller="Branches" asp-action="Index">branch</a> before adding a warehouse.</p>
+}

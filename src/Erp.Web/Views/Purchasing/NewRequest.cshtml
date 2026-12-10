@@ -1,0 +1,24 @@
+@model RequestForm
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = "New purchase request"; }
+<a asp-action="Index" asp-route-tenantSlug="@Tenant.Company!.Slug">Back to purchasing</a>
+<h1>New purchase request</h1>
+<form method="post" asp-action="Submit" asp-route-tenantSlug="@Tenant.Company!.Slug" class="col-lg-9">
+<div asp-validation-summary="All" class="text-danger"></div>
+<label asp-for="Number" class="form-label">Request number</label><input asp-for="Number" class="form-control mb-3" maxlength="40" required />
+<label asp-for="Purpose" class="form-label"></label><textarea asp-for="Purpose" class="form-control mb-3" maxlength="300" required></textarea>
+<fieldset><legend>Requested products</legend>
+<div id="request-lines">
+@for (int i = 0; i < Math.Max(1, Model.ProductIds.Length); i++)
+{
+    <div class="request-row d-flex flex-wrap align-items-end gap-2 mb-3">
+    <label class="flex-grow-1">Product<select name="ProductIds" class="form-select" required><option value="">Select product</option>
+    @foreach (var p in Model.Products) { <option value="@p.Value" selected="@(i < Model.ProductIds.Length && Model.ProductIds[i].ToString() == p.Value)">@p.Text</option> }
+    </select></label>
+    <label>Quantity<input type="number" class="form-control" name="Quantities" min="1" step="1" value="@(i < Model.Quantities.Length ? Model.Quantities[i] : 1)" required /></label>
+    <button type="button" data-remove class="btn btn-outline-secondary">Remove</button></div>
+}
+</div><button type="button" id="add-line" class="btn btn-outline-secondary mb-3">Add product</button></fieldset>
+<button class="btn btn-primary">Submit request</button>
+</form>
+<script src="~/js/purchase-request.js" asp-append-version="true" defer></script>

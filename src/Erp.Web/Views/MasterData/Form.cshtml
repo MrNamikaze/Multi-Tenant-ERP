@@ -1,0 +1,24 @@
+@model MasterDataForm
+@using Erp.Domain.Modules.Tenancy
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{
+    var item = (string)ViewData["Item"]!;
+    bool manage = Tenant.Allows(CompanyPermissions.MasterManage);
+    var title = ViewContext.RouteData.Values["id"] is null ? $"Add {item}" : manage ? $"Edit {item}" : item;
+    ViewData["Title"] = title;
+}
+<a asp-route-tenantSlug="@Tenant.Company!.Slug" asp-action="Index" class="d-inline-block mb-3">Back to @ViewContext.RouteData.Values["controller"]</a>
+<h1>@title</h1>
+<form method="post" asp-antiforgery="true" class="col-lg-7">
+    <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+    <fieldset disabled="@(!manage)">
+        <div class="mb-3"><label asp-for="Code" class="form-label">@(item == "Product" ? "SKU" : "Code")</label>
+            <input asp-for="Code" class="form-control" maxlength="32" required /><span asp-validation-for="Code" class="text-danger"></span></div>
+        <div class="mb-3"><label asp-for="Name" class="form-label"></label>
+            <input asp-for="Name" class="form-control" maxlength="160" required /><span asp-validation-for="Name" class="text-danger"></span></div>
+        <div class="mb-3"><partial name="@($"~/Views/MasterData/_{item}.cshtml")" model="Model" /></div>
+        <div class="form-check mb-3"><input asp-for="IsActive" class="form-check-input" /><label asp-for="IsActive" class="form-check-label"></label></div>
+    </fieldset>
+    @if (manage) { <button class="btn btn-primary">Save</button> }
+</form>
+
