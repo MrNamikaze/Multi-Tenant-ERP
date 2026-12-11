@@ -1,0 +1,11 @@
+@model InvoiceDetail
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = $"Invoice {Model.Invoice.Number}"; var money = System.Globalization.CultureInfo.GetCultureInfo("id-ID"); }
+<a asp-action="Order" asp-route-tenantSlug="@Tenant.Company!.Slug" asp-route-id="@Model.Order.Id">Back to order @Model.Order.Number</a>
+<h1>@ViewData["Title"]</h1><p>@Tenant.Company.Name</p>
+<dl><dt>Customer</dt><dd>@Model.Order.Customer</dd><dt>Delivery address</dt><dd>@Model.Order.Address</dd>
+<dt>Delivery</dt><dd>@Model.Delivery.Number</dd><dt>Issued (UTC)</dt><dd>@Model.Invoice.IssuedAt.ToString("yyyy-MM-dd HH:mm")</dd></dl>
+<div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Quantity</th><th>Unit price (IDR)</th><th>Amount (IDR)</th></tr></thead><tbody>
+<tr><td>@Model.Line.ProductName</td><td>@Model.Delivery.Quantity @Model.Line.Unit</td><td>@Model.Line.UnitPrice.ToString("N2",money)</td><td>@((Model.Delivery.Quantity*Model.Line.UnitPrice).ToString("N2",money))</td></tr>
+</tbody></table></div><p><strong>Total IDR @((Model.Delivery.Quantity*Model.Line.UnitPrice).ToString("N2",money))</strong></p>
+<p class="text-muted">Operational invoice · Synthetic portfolio data</p>

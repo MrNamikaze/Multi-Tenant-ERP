@@ -1,0 +1,23 @@
+@model ReportPage
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = "Reports"; var money = System.Globalization.CultureInfo.GetCultureInfo("id-ID"); }
+<h1>Reports</h1>
+<form method="get" class="d-flex gap-2 flex-wrap align-items-end mb-4">
+<label>Report<select name="kind" class="form-select">
+@foreach (var item in new[] { ("invoices","Invoices"), ("sales","Sales orders"), ("purchases","Purchase orders"), ("movements","Stock movements") })
+{ <option value="@item.Item1" selected="@(Model.Kind==item.Item1)">@item.Item2</option> }
+</select></label>
+<label>From (UTC)<input class="form-control" type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required /></label>
+<label>Through (UTC)<input class="form-control" type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required /></label>
+<button class="btn btn-outline-primary">Apply</button></form>
+<p>@Model.Count records @if (Model.Kind!="movements") { <strong> · Total IDR @Model.Total.ToString("N2",money)</strong> }</p>
+<div class="table-responsive"><table class="table"><thead><tr><th>Date (UTC)</th><th>Reference</th><th>Description</th><th>@(Model.Kind=="movements" ? "Base-unit quantity" : "Amount (IDR)")</th></tr></thead><tbody>
+@foreach (var row in Model.Rows)
+{ <tr><td>@row.Date.ToString("yyyy-MM-dd HH:mm")</td><td>@row.Reference</td><td>@row.Description</td><td>@row.Value.ToString(Model.Kind=="movements" ? "N0" : "N2",money)</td></tr> }
+@if (Model.Rows.Count==0) { <tr><td colspan="4">No records in this period.</td></tr> }
+</tbody></table></div>
+<nav class="d-flex gap-3" aria-label="Report pages">
+@if (Model.Page>1) { <a asp-action="Index" asp-route-tenantSlug="@Tenant.Company!.Slug" asp-route-kind="@Model.Kind" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-page="@(Model.Page-1)">Previous</a> }
+<span>Page @Model.Page</span>
+@if (Model.More) { <a asp-action="Index" asp-route-tenantSlug="@Tenant.Company!.Slug" asp-route-kind="@Model.Kind" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-page="@(Model.Page+1)">Next</a> }
+</nav>

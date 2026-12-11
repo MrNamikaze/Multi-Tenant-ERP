@@ -1,0 +1,12 @@
+@model SalesList
+@using Erp.Domain.Modules.Tenancy
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = "Sales"; var slug = Tenant.Company!.Slug; }
+<h1>Sales</h1>
+@if (Tenant.Allows(CompanyPermissions.SalesCreate)) { <a class="btn btn-primary mb-3" asp-action="Create" asp-route-tenantSlug="@slug">New sales order</a> }
+<div class="table-responsive"><table class="table"><thead><tr><th>Order</th><th>Customer</th><th>Created (UTC)</th></tr></thead><tbody>
+@foreach (var order in Model.Orders) { <tr><td><a asp-action="Order" asp-route-tenantSlug="@slug" asp-route-id="@order.Id">@order.Number</a></td><td>@order.Customer</td><td>@order.CreatedAt.ToString("yyyy-MM-dd")</td></tr> }
+@if (Model.Orders.Count == 0) { <tr><td colspan="3">No orders on this page.</td></tr> }
+</tbody></table></div>
+<nav class="d-flex gap-3">@if (Model.Page > 1) { <a asp-action="Index" asp-route-tenantSlug="@slug" asp-route-page="@(Model.Page-1)">Previous</a> }
+@if (Model.More) { <a asp-action="Index" asp-route-tenantSlug="@slug" asp-route-page="@(Model.Page+1)">Next</a> }</nav>

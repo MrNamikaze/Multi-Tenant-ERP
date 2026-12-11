@@ -1,0 +1,18 @@
+@model CompanyOverview
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = "Company dashboard"; var money = System.Globalization.CultureInfo.GetCultureInfo("id-ID"); }
+<h1>@Tenant.Company!.Name</h1>
+<p>Company dashboard</p>
+<p class="text-muted">Summary refreshes within 15 seconds. Reports show current database values.</p>
+<form method="get" class="d-flex gap-2 flex-wrap align-items-end mb-4">
+<label>From (UTC)<input class="form-control" type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required /></label>
+<label>Through (UTC)<input class="form-control" type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required /></label>
+<button class="btn btn-outline-primary">Apply</button></form>
+<div class="metric-grid">
+<div class="metric"><span>Sales orders · @Model.SalesOrders</span><strong>@Model.SalesValue.ToString("N2",money)</strong><span>IDR ordered</span></div>
+<div class="metric"><span>Purchase orders · @Model.PurchaseOrders</span><strong>@Model.PurchaseValue.ToString("N2",money)</strong><span>IDR committed</span></div>
+<div class="metric"><span>Invoices issued · @Model.Invoices</span><strong>@Model.InvoiceValue.ToString("N2",money)</strong><span>IDR invoiced</span></div>
+</div>
+<p>Posted stock movements in period · <strong>@Model.Movements</strong></p>
+<p>Approvals currently pending across all dates · <strong>@Model.PendingApprovals</strong></p>
+<a asp-action="Index" asp-route-tenantSlug="@Tenant.Company.Slug" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")">Open reports</a>

@@ -23,6 +23,7 @@ public sealed partial class ErpDbContext
         var request = model.Entity<ApprovalRequest>();
         request.ToTable("approval_requests");
         request.HasKey(x => new { x.TenantId, x.Id });
+        request.HasIndex(x => new { x.TenantId, x.Status });
         request.Property(x => x.Id).ValueGeneratedNever();
         request.Property(x => x.Action).HasConversion<string>();
         request.Property(x => x.Status).HasConversion<string>();

@@ -7,12 +7,33 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Erp.Web.Operations;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
 
 var migrate = args.Contains("--migrate");
 var companyCommand = args.FirstOrDefault() is "company-create" or "company-add-member";
 var builder = WebApplication.CreateBuilder(companyCommand ? [] : args.Where(arg => arg != "--migrate").ToArray());
+builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
+var redis = builder.Configuration.GetConnectionString("Redis");
+if (string.IsNullOrWhiteSpace(redis)) builder.Services.AddDistributedMemoryCache();
+else builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = redis;
+    options.InstanceName = "erp:";
+});
+builder.Services.AddSingleton<DashboardCache>();
+if (!migrate && !companyCommand) builder.Services.AddHostedService<DependencyMonitor>();
+builder.Services.AddOpenTelemetry().ConfigureResource(r => r.AddService("erp-web"))
+    .WithMetrics(metrics =>
+    {
+        metrics.AddMeter("Microsoft.AspNetCore.Hosting", "Microsoft.AspNetCore.Server.Kestrel", "System.Runtime", DashboardCache.MeterName);
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"])) metrics.AddOtlpExporter();
+    });
 builder.Services.AddScoped<TenantContext>();
+builder.Services.AddScoped<AuditActor>();
 builder.Services.AddScoped<CompanyDirectory>();
+builder.Services.AddScoped<Erp.Infrastructure.Sales.SalesService>();
 builder.Services.AddScoped<Erp.Infrastructure.Purchasing.PurchasingService>();
 builder.Services.AddScoped<Erp.Infrastructure.Approval.ApprovalEngine>();
 builder.Services.AddScoped<Erp.Infrastructure.Inventory.StockPostingService>();
@@ -49,7 +70,8 @@ builder.Services.AddDbContext<ErpDbContext>((services, options) =>
         ?? throw new InvalidOperationException("Configure ConnectionStrings:Erp.");
     options.UseNpgsql(connection);
 });
-builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("postgres");
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("postgres", tags: ["ready"])
+    .AddCheck<CacheHealthCheck>("cache", tags: ["dependencies"]);
 
 var app = builder.Build();
 if (companyCommand)
@@ -72,13 +94,21 @@ if (!app.Environment.IsDevelopment())
 }
 
 app.UseRouting();
+app.UseMiddleware<RequestTimingMiddleware>();
 app.UseAuthentication();
+app.Use(async (http, next) =>
+{
+    http.RequestServices.GetRequiredService<AuditActor>().Id =
+        http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous";
+    await next(http);
+});
 app.UseMiddleware<TenantMiddleware>();
 app.UseAuthorization();
 app.MapStaticAssets();
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
-app.MapHealthChecks("/health/ready");
+app.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = r => r.Tags.Contains("ready") });
+app.MapHealthChecks("/health/dependencies");
 await app.RunAsync();
 
 public partial class Program { }

@@ -46,7 +46,7 @@ public sealed partial class ErpDbContext
         movement.HasOne<Product>().WithMany().HasForeignKey(x => new { x.TenantId, x.ProductId }).OnDelete(DeleteBehavior.Restrict);
         movement.HasOne<Warehouse>().WithMany().HasForeignKey(x => new { x.TenantId, x.SourceId }).OnDelete(DeleteBehavior.Restrict);
         movement.HasOne<Warehouse>().WithMany().HasForeignKey(x => new { x.TenantId, x.DestinationId }).OnDelete(DeleteBehavior.Restrict);
-        movement.HasIndex(x => new { x.TenantId, x.PostedAt });
+        movement.HasIndex(x => new { x.TenantId, x.PostedAt, x.Id });
         movement.HasQueryFilter(x => x.TenantId == CurrentTenantId);
     }
 }

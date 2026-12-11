@@ -112,6 +112,8 @@ namespace Erp.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "SourceId");
 
+                    b.HasIndex("TenantId", "Status");
+
                     b.HasIndex("TenantId", "SubmittedAt");
 
                     b.HasIndex("TenantId", "Action", "Version");
@@ -150,6 +152,44 @@ namespace Erp.Infrastructure.Persistence.Migrations
                     b.HasKey("TenantId", "Action", "Version");
 
                     b.ToTable("approval_workflows", (string)null);
+                });
+
+            modelBuilder.Entity("Erp.Domain.Modules.Audit.ActivityEvent", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Fields")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Resource")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("ResourceId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "OccurredAt", "Id");
+
+                    b.ToTable("activity_events", (string)null);
                 });
 
             modelBuilder.Entity("Erp.Domain.Modules.Inventory.StockBalance", b =>
@@ -231,11 +271,11 @@ namespace Erp.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "DestinationId");
 
-                    b.HasIndex("TenantId", "PostedAt");
-
                     b.HasIndex("TenantId", "ProductId");
 
                     b.HasIndex("TenantId", "SourceId");
+
+                    b.HasIndex("TenantId", "PostedAt", "Id");
 
                     b.ToTable("stock_movements", null, t =>
                         {
@@ -517,6 +557,8 @@ namespace Erp.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("TenantId", "WarehouseId");
 
+                    b.HasIndex("TenantId", "IssuedAt", "Id");
+
                     b.ToTable("purchase_orders", (string)null);
                 });
 
@@ -580,6 +622,167 @@ namespace Erp.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("ck_pr_quantity", "\"Quantity\" > 0");
                         });
+                });
+
+            modelBuilder.Entity("Erp.Domain.Modules.Sales.Delivery", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ActorId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "OrderId", "ProductId");
+
+                    b.ToTable("sales_deliveries", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_delivery_quantity", "\"Quantity\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Domain.Modules.Sales.SalesInvoice", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DeliveryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("IssuedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("IssuedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "DeliveryId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "IssuedAt", "Id");
+
+                    b.ToTable("sales_invoices", (string)null);
+                });
+
+            modelBuilder.Entity("Erp.Domain.Modules.Sales.SalesLine", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("character varying(24)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("TenantId", "OrderId", "ProductId");
+
+                    b.HasIndex("TenantId", "ProductId");
+
+                    b.ToTable("sales_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_sales_line", "\"Quantity\" > 0 AND \"UnitPrice\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Erp.Domain.Modules.Sales.SalesOrder", b =>
+                {
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("CreatedBy")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Customer")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("TenantId", "Id");
+
+                    b.HasIndex("TenantId", "Number")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "WarehouseId");
+
+                    b.HasIndex("TenantId", "CreatedAt", "Id");
+
+                    b.ToTable("sales_orders", (string)null);
                 });
 
             modelBuilder.Entity("Erp.Domain.Modules.Tenancy.CompanyProfile", b =>
@@ -889,6 +1092,15 @@ namespace Erp.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Erp.Domain.Modules.Audit.ActivityEvent", b =>
+                {
+                    b.HasOne("Erp.Domain.Modules.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Erp.Domain.Modules.Inventory.StockBalance", b =>
                 {
                     b.HasOne("Erp.Domain.Modules.MasterData.Product", null)
@@ -1034,6 +1246,48 @@ namespace Erp.Infrastructure.Persistence.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Erp.Domain.Modules.Sales.Delivery", b =>
+                {
+                    b.HasOne("Erp.Domain.Modules.Sales.SalesLine", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "OrderId", "ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Erp.Domain.Modules.Sales.SalesInvoice", b =>
+                {
+                    b.HasOne("Erp.Domain.Modules.Sales.Delivery", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "DeliveryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Erp.Domain.Modules.Sales.SalesLine", b =>
+                {
+                    b.HasOne("Erp.Domain.Modules.Sales.SalesOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("TenantId", "OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Erp.Domain.Modules.MasterData.Product", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Erp.Domain.Modules.Sales.SalesOrder", b =>
+                {
+                    b.HasOne("Erp.Domain.Modules.MasterData.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Erp.Domain.Modules.Tenancy.CompanyProfile", b =>
                 {
                     b.HasOne("Erp.Domain.Modules.Tenancy.Tenant", null)
@@ -1105,6 +1359,11 @@ namespace Erp.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("Erp.Domain.Modules.Purchasing.PurchaseRequest", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("Erp.Domain.Modules.Sales.SalesOrder", b =>
                 {
                     b.Navigation("Lines");
                 });

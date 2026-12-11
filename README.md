@@ -82,6 +82,52 @@ Goods receipts use the company's Stock In workflow. A pending receipt counts aga
 
 Owners have all purchasing permissions. Company roles can receive `purchase.read`, `purchase.request`, `purchase.order` and `purchase.receive`. Each write permission includes read access. A receiver can post goods against a PO without permission to adjust inventory directly.
 
+## Sales
+
+Open **Companies → select company → Sales**. Create an order with the customer's name, delivery address, dispatch warehouse and one or more product lines. Prices are stored in IDR with up to two decimal places. Customer details, product labels, base units and prices are captured on the order. Orders are issued immediately and stock availability is checked when a delivery posts.
+
+Submit a delivery per order line, including partial quantities. Each delivery has a company-unique number. The company's Stock Out approval workflow applies when configured. Pending deliveries count against the remaining order quantity and await approval before stock is deducted. Rejected deliveries free that quantity for a new delivery number. A successful delivery and its stock movement commit atomically.
+
+Issue an operational invoice from a posted delivery on the order page. Each delivery can have one invoice, calculated from its delivered quantity and the order's unit price. Duplicate submissions return the existing matching document. The invoice page shows the customer, address, order, delivery, line amount and total. These invoices use synthetic portfolio data.
+
+Roles may grant `sales.read`, `sales.create`, `sales.deliver` and `invoice.issue`. Each write permission includes sales read access. Orders support multiple products, while each delivery and invoice covers one order line. Stock reservation, cancellation, returns, payments and tax calculations remain future work.
+
+## Reporting & audit
+
+Select a company, then open **Company dashboard**, **Reports**, or **Activity log** from the sidebar. Owners have access automatically; other roles need `reports.read` or `audit.read` respectively.
+
+The dashboard summarizes sales orders, purchase orders, invoice amounts and stock movement counts for the selected UTC date range (last 30 days by default). Pending approvals show the current outstanding count regardless of that range. Amounts are operational document values in IDR, not recognized revenue, payments or accounting balances.
+
+Reports cover sales orders, purchase orders, invoices and inventory movements, with date filters and 25 rows per page. Monetary totals cover all matching documents, not just the current page. Inventory rows show movement quantities individually because products can use different units.
+
+Activity history starts when the `ActivityAudit` migration is deployed; older changes are not backfilled. Tenant-owned changes saved through EF Core, company records and memberships generate events in the same database transaction. Events record UTC time, actor ID, resource, record key, operation and changed field names, without storing field values. The application rejects updates and deletions of these events. Activity history supports date, resource, actor and operation filters and pagination, with tenant isolation. Global login/logout and Identity changes, direct SQL writes and database administrator actions are outside this log's scope.
+
+## Redis, performance & monitoring
+
+Docker Compose also starts Redis, an OpenTelemetry Collector and Prometheus. Open [Prometheus](http://localhost:9090) to inspect metrics and alert rules. Redis and OTLP ports remain inside the Docker network; Prometheus binds to localhost. Metrics are retained for seven days in the `metrics` volume. These monitoring services are intended for local development; configure authentication and restricted network access before exposing them elsewhere.
+
+Dashboard aggregates use a 15-second absolute Redis cache keyed by company ID and date range. A bounded set of in-process locks coalesces simultaneous cache loads. Cache entries are disposable, with Redis limited to 128 MB and LRU eviction. Authorization is evaluated before accessing the cache. Reports, audit queries and transactional writes always read PostgreSQL directly. Redis failures fall back to PostgreSQL; cache errors are counted and logged without connection details. Without `ConnectionStrings:Redis`, SDK development uses an in-process cache. Dashboard data can lag changes by 15 seconds; there is no immediate invalidation or distributed lock across web replicas.
+
+Report count and monetary sum execute in one aggregate query. The `ReportingIndexes` migration adds tenant/date indexes for sales, invoices, purchasing and inventory, and a tenant/status index for pending approvals. Index creation uses ordinary EF migrations; plan a maintenance window for a large production database. No workload latency improvement is claimed without representative load testing.
+
+Health endpoints:
+
+- `/health/live`: host process.
+- `/health/ready`: PostgreSQL connectivity and migrations; Redis downtime does not remove a functioning app from service.
+- `/health/dependencies`: PostgreSQL and cache; returns `Degraded` when the optional cache is unavailable.
+
+The app exports metrics to `OTEL_EXPORTER_OTLP_ENDPOINT` when configured (Compose uses the local collector). HTTP duration, request counts, runtime metrics, dashboard load duration, cache outcomes and dependency health are available. Dependency health is sampled every 15 seconds. JSON request logs contain route templates, status, duration and trace ID, without query strings, bodies or actor/tenant labels. Metrics export does not include traces or business records.
+
+Useful PromQL queries:
+
+```promql
+erp_dependency_up
+sum by (result) (rate(erp_cache_requests_total[5m]))
+histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket[5m])))
+```
+
+Prometheus includes starter alert rules for collector downtime, dependency failure, HTTP errors above 5%, and p95 duration above two seconds. Tune thresholds for your workload. Alerts are visible in Prometheus; external notifications require an Alertmanager integration. Run `docker compose exec prometheus promtool check config /etc/prometheus/prometheus.yml` to validate the rules. The integration suite exercises real Redis for tenant separation, concurrent cache loads, expiry, corrupt payload recovery and database fallback after Redis stops.
+
 ## Projects
 
 | Project | Responsibility |

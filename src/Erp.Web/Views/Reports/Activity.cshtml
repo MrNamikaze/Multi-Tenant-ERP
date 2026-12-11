@@ -1,0 +1,23 @@
+@model ActivityPage
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = "Activity log"; }
+<h1>Activity log</h1>
+<form method="get" class="d-flex gap-2 flex-wrap align-items-end mb-4">
+<label>From (UTC)<input class="form-control" type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" required /></label>
+<label>Through (UTC)<input class="form-control" type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" required /></label>
+<label>Resource type<input class="form-control" name="resource" value="@Model.Resource" placeholder="SalesOrder, Product…" /></label>
+<label>Actor ID<input class="form-control" name="actor" value="@Model.Actor" /></label>
+<label>Action<select class="form-select" name="eventAction"><option value="">All</option>
+@foreach (var item in new[] { "Added","Modified","Deleted" })
+{ <option value="@item" selected="@(Model.Action==item)">@item</option> }
+</select></label><button class="btn btn-outline-primary">Apply</button></form>
+<div class="table-responsive"><table class="table"><thead><tr><th>Time (UTC)</th><th>Actor ID</th><th>Resource</th><th>Action</th><th>Details</th></tr></thead><tbody>
+@foreach (var e in Model.Events)
+{ <tr><td>@e.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")</td><td>@e.ActorId</td><td>@e.Resource</td><td>@e.Action</td><td><details><summary>Changed fields and identifier</summary><p>@e.Fields</p><code>@e.ResourceId</code></details></td></tr> }
+@if(Model.Events.Count==0) { <tr><td colspan="5">No activity matches these filters.</td></tr> }
+</tbody></table></div>
+<nav class="d-flex gap-3" aria-label="Activity pages">
+@if(Model.Page>1) { <a asp-action="Activity" asp-route-tenantSlug="@Tenant.Company!.Slug" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-resource="@Model.Resource" asp-route-actor="@Model.Actor" asp-route-eventAction="@Model.Action" asp-route-page="@(Model.Page-1)">Previous</a> }
+<span>Page @Model.Page</span>
+@if(Model.More) { <a asp-action="Activity" asp-route-tenantSlug="@Tenant.Company!.Slug" asp-route-from="@Model.From.ToString("yyyy-MM-dd")" asp-route-to="@Model.To.ToString("yyyy-MM-dd")" asp-route-resource="@Model.Resource" asp-route-actor="@Model.Actor" asp-route-eventAction="@Model.Action" asp-route-page="@(Model.Page+1)">Next</a> }
+</nav>

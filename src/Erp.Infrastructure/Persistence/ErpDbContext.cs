@@ -1,4 +1,5 @@
 using Erp.Domain.Modules.Tenancy;
+using Erp.Domain.Modules.Sales;
 using Erp.Domain.Modules.Approval;
 using Erp.Domain.Modules.Inventory;
 using Erp.Domain.Modules.MasterData;
@@ -10,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Erp.Infrastructure.Persistence;
 
-public sealed partial class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantContext context) : IdentityUserContext<IdentityUser>(options)
+public sealed partial class ErpDbContext(DbContextOptions<ErpDbContext> options, TenantContext context, AuditActor auditActor) : IdentityUserContext<IdentityUser>(options)
 {
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
@@ -21,13 +22,25 @@ public sealed partial class ErpDbContext(DbContextOptions<ErpDbContext> options,
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         ValidateOwnership();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        var events = CaptureActivity();
+        try { return base.SaveChanges(acceptAllChangesOnSuccess); }
+        catch
+        {
+            foreach (var item in events) Entry(item).State = EntityState.Detached;
+            throw;
+        }
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         ValidateOwnership();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var events = CaptureActivity();
+        try { return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken); }
+        catch
+        {
+            foreach (var item in events) Entry(item).State = EntityState.Detached;
+            throw;
+        }
     }
 
     private void ValidateOwnership()
@@ -37,8 +50,9 @@ public sealed partial class ErpDbContext(DbContextOptions<ErpDbContext> options,
             if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted))
                 continue;
             var owner = entry.Property(x => x.TenantId);
-            if (entry.State != EntityState.Added && entry.Entity is StockMovement or WorkflowVersion or ApprovalDecision)
-                throw new InvalidOperationException("Posted movements, published workflows and recorded decisions are immutable.");
+            if (entry.State != EntityState.Added && entry.Entity is StockMovement or WorkflowVersion or ApprovalDecision
+                or SalesOrder or SalesLine or Delivery or SalesInvoice)
+                throw new InvalidOperationException("Posted records and issued sales documents are immutable.");
             if (owner.CurrentValue != CurrentTenantId || owner.OriginalValue != CurrentTenantId)
                 throw new InvalidOperationException("Write requires matching company context.");
         }
@@ -50,6 +64,8 @@ public sealed partial class ErpDbContext(DbContextOptions<ErpDbContext> options,
         MapInventory(modelBuilder);
         MapApproval(modelBuilder);
         MapPurchasing(modelBuilder);
+        MapSales(modelBuilder);
+        MapAudit(modelBuilder);
         modelBuilder.Entity<IdentityUser>().ToTable("users");
         var tenant = modelBuilder.Entity<Tenant>();
         tenant.ToTable("tenants", table =>

@@ -33,6 +33,7 @@ public sealed partial class ErpDbContext
         var po = model.Entity<PurchaseOrder>();
         po.ToTable("purchase_orders");
         po.HasKey(x => new { x.TenantId, x.Id });
+        po.HasIndex(x => new { x.TenantId, x.IssuedAt, x.Id });
         po.HasOne<PurchaseRequest>().WithMany().HasForeignKey(x => new { x.TenantId, x.RequestId }).OnDelete(DeleteBehavior.Restrict);
         po.HasIndex(x => new { x.TenantId, x.RequestId }).IsUnique();
         po.HasIndex(x => new { x.TenantId, x.Number }).IsUnique();

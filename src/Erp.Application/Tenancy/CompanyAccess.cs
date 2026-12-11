@@ -20,7 +20,9 @@ public sealed class TenantContext
         || (permission == CompanyPermissions.MasterRead && permissions.Contains(CompanyPermissions.MasterManage))
         || (permission == CompanyPermissions.InventoryRead && permissions.Contains(CompanyPermissions.InventoryPost))
         || (permission == CompanyPermissions.PurchaseRead && permissions.Any(p => p is CompanyPermissions.PurchaseRequest
-            or CompanyPermissions.PurchaseOrder or CompanyPermissions.PurchaseReceive)));
+            or CompanyPermissions.PurchaseOrder or CompanyPermissions.PurchaseReceive))
+        || (permission == CompanyPermissions.SalesRead && permissions.Any(p => p is CompanyPermissions.SalesCreate
+            or CompanyPermissions.SalesDeliver or CompanyPermissions.InvoiceIssue)));
 
     public void Initialize(CompanyAccess company)
     {

@@ -28,6 +28,13 @@ public sealed class StockPostingService(ErpDbContext db, TenantContext tenant)
         return SubmitAsync(command, actorId, orderedUnit, ct);
     }
 
+    internal Task<string?> DeliverSaleAsync(PostStock command, string actorId, string orderedUnit, CancellationToken ct)
+    {
+        if (!tenant.Allows(CompanyPermissions.SalesDeliver) || db.Database.CurrentTransaction is null || command.Action != StockAction.Out)
+            throw new InvalidOperationException("Delivery requires an authorized sales transaction.");
+        return SubmitAsync(command, actorId, orderedUnit, ct);
+    }
+
     private async Task<string?> SubmitAsync(PostStock command, string actorId, string? orderedUnit, CancellationToken ct)
     {
         var key = $"inventory:{tenant.Company!.Id}:{command.RequestId}";
@@ -81,7 +88,7 @@ public sealed class StockPostingService(ErpDbContext db, TenantContext tenant)
                 ? null : "This form has already been used for another movement. Open a new form.";
         }
         if (!product.IsActive) return "Select an active product from this company.";
-        if (orderedUnit is not null && product.BaseUnit != orderedUnit) return "The product base unit differs from the purchase order.";
+        if (orderedUnit is not null && product.BaseUnit != orderedUnit) return "The product base unit differs from the order.";
         if (approvedUnit is not null && product.BaseUnit != approvedUnit) return "The product base unit has changed. Reject and resubmit.";
         var warehouses = from w in db.Set<Warehouse>() join b in db.Set<Branch>() on w.BranchId equals b.Id
                          where w.IsActive && b.IsActive && (w.Id == command.SourceId || w.Id == command.DestinationId)

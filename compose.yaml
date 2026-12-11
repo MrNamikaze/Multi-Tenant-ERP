@@ -3,7 +3,16 @@ x-app: &app
   environment:
     ConnectionStrings__Erp: Host=postgres;Database=erp;Username=erp
     PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    ConnectionStrings__Redis: redis:6379,abortConnect=false,connectTimeout=500,asyncTimeout=500,connectRetry=0
 services:
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
   postgres:
     image: postgres:17.7-alpine
     environment:
@@ -25,10 +34,30 @@ services:
         condition: service_healthy
   web:
     <<: *app
+    environment:
+      ConnectionStrings__Erp: Host=postgres;Database=erp;Username=erp
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      ConnectionStrings__Redis: redis:6379,abortConnect=false,connectTimeout=500,asyncTimeout=500,connectRetry=0
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_METRIC_EXPORT_INTERVAL: 10000
     ports:
       - "127.0.0.1:${WEB_PORT:-5080}:8080"
     depends_on:
       migrate:
         condition: service_completed_successfully
+  otel-collector:
+    image: otel/opentelemetry-collector:0.140.0
+    volumes:
+      - ./monitoring/otel.yaml:/etc/otelcol/config.yaml:ro
+  prometheus:
+    image: prom/prometheus:v3.8.0
+    volumes:
+      - ./monitoring/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yaml:/etc/prometheus/alerts.yml:ro
+      - metrics:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
 volumes:
   pgdata:
+  metrics:

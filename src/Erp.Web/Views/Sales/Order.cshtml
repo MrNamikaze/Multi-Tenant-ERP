@@ -1,0 +1,31 @@
+@model SalesDetail
+@using Erp.Domain.Modules.Tenancy
+@inject Erp.Application.Tenancy.TenantContext Tenant
+@{ ViewData["Title"] = $"Sales order {Model.Order.Number}"; var slug = Tenant.Company!.Slug; var money = System.Globalization.CultureInfo.GetCultureInfo("id-ID"); }
+<a asp-action="Index" asp-route-tenantSlug="@slug">Back to sales</a><h1>@ViewData["Title"]</h1>
+<p><strong>@Model.Status</strong> · @Model.Order.Customer</p><p>@Model.Order.Address</p><p>Dispatch warehouse · @Model.Warehouse</p>
+<div asp-validation-summary="All" class="text-danger"></div>
+<div class="table-responsive"><table class="table"><thead><tr><th>Product</th><th>Ordered</th><th>Unit price (IDR)</th><th>Delivered</th><th>Pending approval</th><th>Open</th></tr></thead><tbody>
+@foreach (var row in Model.Lines) { <tr><td>@row.Line.ProductName</td><td>@row.Line.Quantity @row.Line.Unit</td><td>@row.Line.UnitPrice.ToString("N2",money)</td><td>@row.Delivered</td><td>@row.Pending</td><td>@row.Remaining</td></tr> }
+</tbody></table></div><p>Order total · IDR @Model.Lines.Sum(x=>x.Line.Quantity*x.Line.UnitPrice).ToString("N2",money)</p>
+@if (Tenant.Allows(CompanyPermissions.SalesDeliver) && Model.Lines.Any(x=>x.Remaining>0))
+{
+<h2 class="h4">Create delivery</h2><form method="post" asp-action="Deliver" asp-route-tenantSlug="@slug" asp-route-id="@Model.Order.Id" class="col-lg-7">
+<label for="delivery-number" class="form-label">Delivery number</label><input id="delivery-number" name="Number" class="form-control mb-2" value="@Model.Form.Number" maxlength="40" required />
+<label for="delivery-product" class="form-label">Order line</label><select id="delivery-product" name="ProductId" class="form-select mb-2" required><option value="">Select product</option>
+@foreach(var row in Model.Lines.Where(x=>x.Remaining>0)) { <option value="@row.Line.ProductId" selected="@(row.Line.ProductId==Model.Form.ProductId)">@row.Line.ProductName (@row.Remaining @row.Line.Unit open)</option> }</select>
+<label for="delivery-quantity" class="form-label">Quantity</label><input id="delivery-quantity" name="Quantity" class="form-control mb-3" type="number" min="1" step="1" required value="@(Model.Form.Quantity>0 ? Model.Form.Quantity.ToString() : "")" />
+<button class="btn btn-primary">Submit delivery</button></form>
+}
+<h2 class="h4 mt-4">Deliveries and invoices</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Delivery</th><th>Product</th><th>Quantity</th><th>Status</th><th>Invoice</th></tr></thead><tbody>
+@foreach (var row in Model.Deliveries)
+{
+<tr><td>@row.Delivery.Number</td><td>@row.Product</td><td>@row.Delivery.Quantity @row.Unit</td><td>@row.Status</td><td>
+@if (row.InvoiceId.HasValue) { <a asp-action="Invoice" asp-route-tenantSlug="@slug" asp-route-id="@row.InvoiceId">@row.InvoiceNumber</a> }
+else if (row.Status=="Posted" && Tenant.Allows(CompanyPermissions.InvoiceIssue))
+{ <form method="post" asp-action="IssueInvoice" asp-route-tenantSlug="@slug" asp-route-id="@row.Delivery.Id" class="d-flex gap-2"><input name="number" aria-label="Invoice number for @row.Delivery.Number" maxlength="40" class="form-control" placeholder="Invoice number" required /><button class="btn btn-outline-primary">Issue</button></form> }
+</td></tr>
+}
+@if (Model.Deliveries.Count==0) { <tr><td colspan="5">No deliveries recorded.</td></tr> }
+</tbody></table></div>

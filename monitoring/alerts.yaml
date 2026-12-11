@@ -1,0 +1,38 @@
+groups:
+  - name: erp
+    rules:
+      - alert: ErpApplicationMetricsMissing
+        expr: absent(erp_dependency_up{dependency="postgres"})
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: ERP application health metrics are missing
+      - alert: ErpTelemetryUnavailable
+        expr: up{job="erp"} == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: ERP metrics collector is unreachable
+      - alert: ErpDependencyUnavailable
+        expr: erp_dependency_up == 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: ERP dependency is unavailable
+      - alert: ErpHighErrorRate
+        expr: sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"5.."}[5m])) / clamp_min(sum(rate(http_server_request_duration_seconds_count[5m])), 0.001) > 0.05
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 5 percent of ERP requests return server errors
+      - alert: ErpSlowRequests
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_request_duration_seconds_bucket[5m]))) > 2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: ERP request p95 exceeds two seconds

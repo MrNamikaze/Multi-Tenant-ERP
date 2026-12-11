@@ -18,6 +18,19 @@
         @if (Tenant.Company is { } company)
         {
             <div class="nav-label">@company.Name</div>
+            @if (Tenant.Allows(CompanyPermissions.ReportsRead))
+            {
+                <a asp-controller="Reports" asp-action="Dashboard" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "Reports" && action == "Dashboard")">Company dashboard</a>
+                <a asp-controller="Reports" asp-action="Index" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "Reports" && action == "Index")">Reports</a>
+            }
+            @if (Tenant.Allows(CompanyPermissions.AuditRead))
+            {
+                <a asp-controller="Reports" asp-action="Activity" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "Reports" && action == "Activity")">Activity log</a>
+            }
+            @if (Tenant.Allows(CompanyPermissions.SalesRead))
+            {
+                <a asp-controller="Sales" asp-action="Index" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "Sales")">Sales</a>
+            }
             @if (Tenant.Allows(CompanyPermissions.PurchaseRead))
             {
                 <a asp-controller="Purchasing" asp-action="Index" asp-route-tenantSlug="@company.Slug" aria-current="@Current(controller == "Purchasing")">Purchasing</a>
